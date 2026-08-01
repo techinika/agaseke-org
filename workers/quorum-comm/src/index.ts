@@ -24,7 +24,7 @@ export default {
       return new Response(null, {
         status: 204,
         headers: {
-          'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || 'https://quorum-org-app.vercel.app/',
+          'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || 'https://quorum-org-app.vercel.app',
           'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
           'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
         },
@@ -180,7 +180,7 @@ async function handleSendFailure(request: Request, env: Env): Promise<Response> 
     }
 
     const branding = await getOrgBranding(orgId, env);
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://quorum.app';
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://quorum-org-app.vercel.app';
 
     const html = paymentFailedTemplate({
       recipientName: toName || 'User',
@@ -231,7 +231,7 @@ async function handleSendReminder(request: Request, env: Env): Promise<Response>
     }
 
     const branding = await getOrgBranding(orgId, env);
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://quorum.app';
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://quorum-org-app.vercel.app';
 
     const html = paymentReminderTemplate({
       recipientName: toName || 'User',

@@ -120,9 +120,9 @@ export async function getFirebaseAccessToken(email: string, privateKey: string):
   return tokenData.access_token;
 }
 
-function pemToDer(pem: string): ArrayBuffer {
+function pemToDer(pem: string): Uint8Array {
   const b64 = pem.replace(/[^A-Za-z0-9+/=]/g, '');
-  return Buffer.from(b64, 'base64').buffer as ArrayBuffer;
+  return Buffer.from(b64, 'base64');
 }
 
 // Firestore REST API helpers
