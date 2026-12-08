@@ -18,6 +18,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { useUserMembership } from "@/hooks/use-memberships";
 import { SignInModal } from "@/components/shared/sign-in-modal";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { TopUserMenu } from "@/components/shared/top-user-menu";
 import { cn } from "@/lib/utils";
 
 interface PublicOrgHeaderProps {
@@ -60,7 +61,7 @@ export default function PublicOrgHeader({ org, slug }: PublicOrgHeaderProps) {
   return (
     <>
       <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:h-16 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 md:h-16 lg:px-8">
           <Link href={`/org/${slug}`} className="flex min-w-0 items-center gap-3">
             <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-primary/10 sm:size-9">
               {org.logoURL ? (
@@ -81,63 +82,47 @@ export default function PublicOrgHeader({ org, slug }: PublicOrgHeaderProps) {
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-1 sm:flex">
-            {links.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors",
-                  isActive(link.href)
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                )}
-              >
-                <link.icon className={cn("size-4", isActive(link.href) && "text-primary")} />
-                {link.label}
-              </Link>
-            ))}
-            <ThemeToggle className="ml-1" />
-            {!user && (
+          <div className="flex items-center gap-2">
+            <nav className="hidden items-center gap-1 md:flex">
+              {links.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors",
+                    isActive(link.href)
+                      ? "bg-muted text-foreground"
+                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  )}
+                >
+                  <link.icon className={cn("size-4", isActive(link.href) && "text-primary")} />
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
+
+            <ThemeToggle />
+
+            {user ? (
+              <TopUserMenu orgSlug={slug} isOrgAdmin={isOrgAdmin} />
+            ) : (
               <Button
                 variant="outline"
                 size="sm"
-                className="ml-2 whitespace-nowrap"
+                className="hidden whitespace-nowrap md:inline-flex"
                 onClick={() => setSignInOpen(true)}
               >
                 <LogIn className="size-3.5" />
                 Sign in
               </Button>
             )}
-            {user && (
-              <Link
-                href={accountHref}
-                aria-label={isOrgAdmin ? "Go to dashboard" : "My membership"}
-                title={isOrgAdmin ? "Dashboard" : "My membership"}
-                className="ml-1.5 flex items-center gap-2 rounded-lg border border-border/70 bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-              >
-                <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 font-semibold text-primary">
-                  {(profile?.displayName || user.displayName || user.email || "U")
-                    .charAt(0)
-                    .toUpperCase()}
-                </span>
-                <span className="hidden md:inline">
-                  {isOrgAdmin ? "Admin" : "Member"}
-                </span>
-              </Link>
-            )}
-          </nav>
-
-          {/* Compact mobile top-right utility (main nav is bottom-stuck) */}
-          <div className="flex items-center gap-1.5 sm:hidden">
-            <ThemeToggle />
           </div>
         </div>
       </header>
 
       {/* Mobile bottom-stuck navigation bar */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
         aria-label="Organization navigation"
       >
         <div

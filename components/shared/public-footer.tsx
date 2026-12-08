@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ThemeToggle } from '@/components/shared/theme-toggle';
 
 export function PublicFooter() {
   return (
@@ -70,7 +71,10 @@ export function PublicFooter() {
         </div>
         <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-border/70 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center">
           <p>&copy; {new Date().getFullYear()} Quorum. All rights reserved.</p>
-          <p className="font-mono">USD Card Processing via PesaPal</p>
+          <div className="flex items-center gap-3">
+            <ThemeToggle showLabel className="md:hidden" />
+            <p className="font-mono">USD Card Processing via PesaPal</p>
+          </div>
         </div>
       </div>
     </footer>

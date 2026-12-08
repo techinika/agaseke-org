@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/shared/page-header';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
+import { TopUserMenu } from '@/components/shared/top-user-menu';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
@@ -186,7 +187,10 @@ export default function AdminOrganizationsPage() {
             <Link href="/" className="font-display text-xl font-bold tracking-tight">
               Quorum<span className="text-primary">.</span>
             </Link>
-            <ThemeToggle />
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <TopUserMenu showNameOnDesktop />
+            </div>
           </div>
         </header>
 
@@ -310,7 +314,7 @@ export default function AdminOrganizationsPage() {
             <Link href="/" className="font-display text-xl font-bold tracking-tight">
               Quorum<span className="text-primary">.</span>
             </Link>
-            <span className="hidden border-l border-border/80 pl-2.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground sm:inline">
+            <span className="border-l border-border/80 pl-2.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
               Super Admin
             </span>
           </div>
@@ -331,13 +335,14 @@ export default function AdminOrganizationsPage() {
               />
               <span className="hidden sm:inline">Refresh</span>
             </Button>
-            <ThemeToggle />
             <Link href="/org" className="hidden md:inline-flex">
               <Button variant="outline" size="sm">
                 <Building2 className="size-4" />
                 My orgs
               </Button>
             </Link>
+            <ThemeToggle />
+            <TopUserMenu showNameOnDesktop />
           </div>
         </div>
       </header>

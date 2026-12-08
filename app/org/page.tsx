@@ -44,6 +44,7 @@ import { stripHtml } from "@/lib/sanitize-html";
 import { logOut } from "@/lib/firebase/auth";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { TopUserMenu } from "@/components/shared/top-user-menu";
 import { toast } from "sonner";
 
 export default function MyOrganizationsPage() {
@@ -102,8 +103,7 @@ export default function MyOrganizationsPage() {
           <Link href="/" className="font-display text-xl font-bold tracking-tight">
             Quorum<span className="text-primary">.</span>
           </Link>
-          <div className="flex items-center gap-2.5">
-            <ThemeToggle />
+          <div className="flex items-center gap-2">
             {profile?.isAdmin && (
               <Link href="/admin/organizations" className="hidden md:inline-flex">
                 <Button variant="outline" size="sm">
@@ -118,6 +118,8 @@ export default function MyOrganizationsPage() {
                 New organization
               </Button>
             </Link>
+            <ThemeToggle />
+            <TopUserMenu showNameOnDesktop />
           </div>
         </div>
       </header>

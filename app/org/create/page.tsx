@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
+import { TopUserMenu } from '@/components/shared/top-user-menu';
 import { useAuthStore } from '@/store/auth-store';
 import { addDocument, setDocument, queryDocuments } from '@/lib/firebase/firestore';
 import { COLLECTIONS, CATEGORIES, COUNTRIES } from '@/lib/constants';
@@ -159,13 +160,23 @@ export default function CreateOrgPage() {
   return (
     <div className="min-h-screen bg-background pb-20 md:pb-0">
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4 sm:px-6 md:h-16">
-          <Link href="/org" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
-            <ChevronLeft className="size-4" />
-            <span className="hidden sm:inline">Back to organizations</span>
-            <span className="sm:hidden">Organizations</span>
-          </Link>
-          <ThemeToggle />
+        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-4 px-4 sm:px-6 md:h-16">
+          <div className="flex items-center gap-3">
+            <Link href="/" className="font-display text-xl font-bold tracking-tight">
+              Quorum<span className="text-primary">.</span>
+            </Link>
+            <Link
+              href="/org"
+              className="hidden items-center gap-1 border-l border-border/80 pl-3 text-sm text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
+            >
+              <ChevronLeft className="size-4" />
+              Organizations
+            </Link>
+          </div>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <TopUserMenu showNameOnDesktop />
+          </div>
         </div>
       </header>
 

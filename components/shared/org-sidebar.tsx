@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Sheet,
   SheetContent,
@@ -34,10 +35,12 @@ import { useUIStore } from "@/store/ui-store";
 import { useAuthStore } from "@/store/auth-store";
 import { logOut } from "@/lib/firebase/auth";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { TopUserMenu } from "@/components/shared/top-user-menu";
 
 interface OrgSidebarProps {
   orgSlug: string;
   orgName: string;
+  orgLogoURL?: string | null;
 }
 
 const navSections = (slug: string) => [
@@ -72,12 +75,13 @@ const navSections = (slug: string) => [
   },
 ];
 
-export function OrgSidebar({ orgSlug, orgName }: OrgSidebarProps) {
+export function OrgSidebar({ orgSlug, orgName, orgLogoURL }: OrgSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { sidebarOpen, setSidebarOpen } = useUIStore();
   const { user, profile } = useAuthStore();
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   async function handleLogout() {
     await logOut();
@@ -102,24 +106,177 @@ export function OrgSidebar({ orgSlug, orgName }: OrgSidebarProps) {
     isRouteActive(`/org/${orgSlug}/settings`) ||
     isRouteActive(`/org/${orgSlug}/my-membership`);
 
+  const userPhoto = user?.photoURL || profile?.photoURL || "";
+  const userInitial =
+    profile?.displayName?.charAt(0)?.toUpperCase() ||
+    user?.displayName?.charAt(0)?.toUpperCase() ||
+    user?.email?.charAt(0)?.toUpperCase() ||
+    "?";
+
   return (
     <>
-      {/* Slim mobile top context bar (< lg) */}
-      <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between gap-3 border-b border-border/80 bg-background/95 px-4 backdrop-blur-md lg:hidden">
-        <Link href={`/org/${orgSlug}/dashboard`} className="min-w-0 flex-1">
-          <span className="block truncate font-display text-base font-semibold tracking-tight">
-            {orgName}
-          </span>
-        </Link>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Link href={`/org/${orgSlug}`} target="_blank">
-            <Button variant="ghost" size="icon-sm" aria-label="View public page" title="View public page">
-              <ExternalLink className="size-4 text-muted-foreground" />
-            </Button>
+      {/* Mobile / tablet top bar (< lg): Hamburger for sidebar + org branding + logged-in user avatar */}
+      <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between gap-3 border-b border-border/80 bg-background/95 px-3.5 backdrop-blur-md lg:hidden">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setMobileDrawerOpen(true)}
+            aria-label="Open sidebar menu"
+            className="shrink-0"
+          >
+            <Menu className="size-4.5" />
+          </Button>
+          <Link
+            href={`/org/${orgSlug}/dashboard`}
+            className="flex min-w-0 items-center gap-2.5"
+          >
+            <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border/70 bg-primary/10">
+              {orgLogoURL ? (
+                <img
+                  src={orgLogoURL}
+                  alt={orgName}
+                  referrerPolicy="no-referrer"
+                  className="size-full object-cover"
+                />
+              ) : (
+                <span className="font-display text-xs font-bold text-primary">
+                  {orgName.charAt(0).toUpperCase()}
+                </span>
+              )}
+            </div>
+            <span className="truncate font-display text-sm font-semibold tracking-tight">
+              {orgName}
+            </span>
           </Link>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
           <ThemeToggle />
+          <TopUserMenu orgSlug={orgSlug} isOrgAdmin />
         </div>
       </header>
+
+      {/* Mobile / tablet left sidebar drawer opened from top hamburger */}
+      <Sheet open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen}>
+        <SheetContent side="left" className="flex w-72 flex-col p-0 lg:hidden">
+          <SheetHeader className="border-b border-border/80 px-4 py-3 text-left">
+            <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+              Workspace
+            </span>
+            <SheetTitle className="font-display text-base leading-tight">
+              {orgName}
+            </SheetTitle>
+          </SheetHeader>
+
+          <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+            {navSections(orgSlug).map((section) => (
+              <div key={section.label} className="space-y-1">
+                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">
+                  {section.label}
+                </p>
+                {section.items.map((item) => {
+                  const isActive = isRouteActive(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileDrawerOpen(false)}
+                      className={cn(
+                        "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                        isActive
+                          ? "bg-primary/8 font-medium text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+                          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                      )}
+                    >
+                      <item.icon
+                        className={cn(
+                          "size-4 shrink-0",
+                          isActive ? "text-primary" : "text-muted-foreground"
+                        )}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+
+          <div className="space-y-2 border-t border-border/80 p-3">
+            <div className="space-y-0.5">
+              <Link
+                href={`/org/${orgSlug}/my-membership`}
+                onClick={() => setMobileDrawerOpen(false)}
+              >
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-full justify-start text-xs text-muted-foreground"
+                >
+                  <User className="mr-2 size-3.5" />
+                  My membership
+                </Button>
+              </Link>
+              <Link
+                href={`/org/${orgSlug}`}
+                target="_blank"
+                onClick={() => setMobileDrawerOpen(false)}
+              >
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-full justify-start text-xs text-muted-foreground"
+                >
+                  <ExternalLink className="mr-2 size-3.5" />
+                  View public page
+                </Button>
+              </Link>
+              {profile?.isAdmin && (
+                <Link
+                  href="/admin/organizations"
+                  onClick={() => setMobileDrawerOpen(false)}
+                >
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-full justify-start text-xs text-primary"
+                  >
+                    <Shield className="mr-2 size-3.5" />
+                    Admin panel
+                  </Button>
+                </Link>
+              )}
+              <Link
+                href="/org"
+                onClick={() => setMobileDrawerOpen(false)}
+              >
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-full justify-start text-xs text-muted-foreground"
+                >
+                  <ChevronLeft className="mr-2 size-3.5" />
+                  All organizations
+                </Button>
+              </Link>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 w-full justify-start text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => {
+                  setMobileDrawerOpen(false);
+                  handleLogout();
+                }}
+              >
+                <LogOut className="mr-2 size-3.5" />
+                Sign out
+              </Button>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {/* Desktop floating reopen button when sidebar is collapsed (lg+) */}
       <button
@@ -140,12 +297,26 @@ export function OrgSidebar({ orgSlug, orgName }: OrgSidebarProps) {
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <div className="flex min-h-16 items-center gap-2 border-b border-border/80 px-4 py-3">
+        <div className="flex min-h-16 items-center gap-2.5 border-b border-border/80 px-4 py-3">
+          <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border/70 bg-primary/10">
+            {orgLogoURL ? (
+              <img
+                src={orgLogoURL}
+                alt={orgName}
+                referrerPolicy="no-referrer"
+                className="size-full object-cover"
+              />
+            ) : (
+              <span className="font-display text-xs font-bold text-primary">
+                {orgName.charAt(0).toUpperCase()}
+              </span>
+            )}
+          </div>
           <Link href={`/org/${orgSlug}/dashboard`} className="min-w-0 flex-1">
             <span className="block text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
               Workspace
             </span>
-            <span className="mt-0.5 block font-display text-base font-semibold leading-tight tracking-tight break-words [word-break:break-word]">
+            <span className="mt-0.5 block font-display text-sm font-semibold leading-tight tracking-tight break-words [word-break:break-word]">
               {orgName}
             </span>
           </Link>
@@ -191,17 +362,22 @@ export function OrgSidebar({ orgSlug, orgName }: OrgSidebarProps) {
           ))}
         </nav>
 
-        <div className="border-t border-border/80 p-3 space-y-2">
+        <div className="space-y-2 border-t border-border/80 p-3">
           {user && (
             <div className="flex items-center gap-2.5 rounded-md bg-muted/40 px-2.5 py-2">
-              <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-xs font-semibold text-primary">
-                {profile?.displayName?.charAt(0)?.toUpperCase() ||
-                  user.email?.charAt(0)?.toUpperCase() ||
-                  "?"}
-              </div>
+              <Avatar size="sm">
+                {userPhoto ? (
+                  <AvatarImage
+                    src={userPhoto}
+                    alt={profile?.displayName || user.email || ""}
+                    referrerPolicy="no-referrer"
+                  />
+                ) : null}
+                <AvatarFallback>{userInitial}</AvatarFallback>
+              </Avatar>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-medium">
-                  {profile?.displayName || "User"}
+                  {profile?.displayName || user.displayName || "User"}
                 </p>
                 <p className="truncate text-[11px] text-muted-foreground">
                   {user.email}
@@ -310,7 +486,7 @@ export function OrgSidebar({ orgSlug, orgName }: OrgSidebarProps) {
         </div>
       </nav>
 
-      {/* Mobile bottom sheet for full workspace navigation */}
+      {/* Mobile bottom sheet for quick workspace actions */}
       <Sheet open={mobileMoreOpen} onOpenChange={setMobileMoreOpen}>
         <SheetContent side="bottom" className="max-h-[82vh] overflow-y-auto rounded-t-2xl px-4 pb-8 pt-5 lg:hidden">
           <SheetHeader className="px-1 pb-3 text-left">
@@ -383,17 +559,20 @@ export function OrgSidebar({ orgSlug, orgName }: OrgSidebarProps) {
                 <ChevronLeft className="size-4" />
                 All organizations
               </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMoreOpen(false);
-                  handleLogout();
-                }}
-                className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-sm font-medium text-destructive hover:bg-destructive/10"
-              >
-                <LogOut className="size-4" />
-                Sign out
-              </button>
+              <div className="flex items-center justify-between pt-2">
+                <ThemeToggle showLabel className="h-9 px-2.5 text-sm" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMoreOpen(false);
+                    handleLogout();
+                  }}
+                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/10"
+                >
+                  <LogOut className="size-4" />
+                  Sign out
+                </button>
+              </div>
             </div>
           </div>
         </SheetContent>

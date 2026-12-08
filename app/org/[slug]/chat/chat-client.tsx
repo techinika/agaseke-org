@@ -135,7 +135,7 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
               All rooms
             </button>
           )}
-          <div className="flex h-[calc(100vh-12rem)] overflow-hidden rounded-xl border border-border/80 bg-card">
+          <div className="flex h-[calc(100dvh-12rem)] overflow-hidden rounded-xl border border-border/80 bg-card md:h-[calc(100vh-12rem)]">
             <div className={`w-full shrink-0 border-r border-border/80 bg-muted/20 sm:w-68 ${showMobileList ? 'block' : 'hidden sm:block'}`}>
               <RoomList
                 rooms={rooms ?? []}
