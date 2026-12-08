@@ -1,4 +1,4 @@
-import { verifyFirebaseToken, getBearerToken } from '../../shared/firebase-auth';
+import { verifyFirebaseToken, getBearerToken } from './firebase-auth';
 
 interface Env {
   R2_BUCKET: R2Bucket;

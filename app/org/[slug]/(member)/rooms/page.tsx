@@ -105,7 +105,7 @@ export default function RoomsPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col gap-5">
+    <div className="flex h-[calc(100dvh-11.5rem)] min-h-[460px] flex-col gap-4 lg:h-[calc(100vh-8rem)] lg:gap-5">
       <PageHeader
         eyebrow="Community"
         title="Chat Rooms"

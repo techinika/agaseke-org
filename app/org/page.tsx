@@ -15,6 +15,9 @@ import {
   Check,
   X,
   UserCog,
+  Home,
+  Shield,
+  LogOut,
 } from "lucide-react";
 import {
   Card,
@@ -38,6 +41,8 @@ import {
 } from "@/hooks/use-invitations";
 import { ADMIN_ROLES } from "@/types/admin";
 import { stripHtml } from "@/lib/sanitize-html";
+import { logOut } from "@/lib/firebase/auth";
+import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { toast } from "sonner";
 
@@ -85,16 +90,29 @@ export default function MyOrganizationsPage() {
     );
   }
 
+  async function handleSignOut() {
+    await logOut();
+    router.replace("/auth/login");
+  }
+
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border/80 bg-background">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-background pb-20 md:pb-0">
+      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 md:h-16 lg:px-8">
           <Link href="/" className="font-display text-xl font-bold tracking-tight">
             Quorum<span className="text-primary">.</span>
           </Link>
           <div className="flex items-center gap-2.5">
             <ThemeToggle />
-            <Link href="/org/create">
+            {profile?.isAdmin && (
+              <Link href="/admin/organizations" className="hidden md:inline-flex">
+                <Button variant="outline" size="sm">
+                  <Shield className="size-4 text-primary" />
+                  Super admin
+                </Button>
+              </Link>
+            )}
+            <Link href="/org/create" className="hidden md:inline-flex">
               <Button size="sm">
                 <Plus className="size-4" />
                 New organization
@@ -104,7 +122,7 @@ export default function MyOrganizationsPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 md:py-10 lg:px-8">
         <PageHeader
           eyebrow="Workspace"
           title="My Organizations"
@@ -286,6 +304,58 @@ export default function MyOrganizationsPage() {
           )}
         </div>
       </main>
+
+      {/* Bottom-stuck mobile navigation */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
+        aria-label="Workspace mobile navigation"
+      >
+        <div
+          className={cn(
+            "grid h-15",
+            profile?.isAdmin ? "grid-cols-5" : "grid-cols-4"
+          )}
+        >
+          <Link
+            href="/"
+            className="flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Home className="size-4" />
+            <span>Home</span>
+          </Link>
+          <Link
+            href="/org"
+            className="relative flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium text-primary before:absolute before:inset-x-4 before:top-0 before:h-0.5 before:bg-primary"
+          >
+            <Building2 className="size-4" />
+            <span>Orgs</span>
+          </Link>
+          <Link
+            href="/org/create"
+            className="flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Plus className="size-4" />
+            <span>New</span>
+          </Link>
+          {profile?.isAdmin && (
+            <Link
+              href="/admin/organizations"
+              className="flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <Shield className="size-4" />
+              <span>Admin</span>
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-destructive"
+          >
+            <LogOut className="size-4" />
+            <span>Sign out</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

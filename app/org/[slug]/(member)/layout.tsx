@@ -14,7 +14,7 @@ export default async function MemberLayout({ children, params }: MemberLayoutPro
   const orgName = org?.name || slug;
   return (
     <AuthGuard>
-      <div className="flex min-h-screen">
+      <div className="flex min-h-screen flex-col lg:flex-row">
         <OrgSidebar orgSlug={slug} orgName={orgName} />
         <AdminMainContent>{children}</AdminMainContent>
       </div>

@@ -16,7 +16,7 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
   return (
     <AuthGuard>
       <AdminGuard>
-        <div className="flex min-h-screen">
+        <div className="flex min-h-screen flex-col lg:flex-row">
           <OrgSidebar orgSlug={slug} orgName={orgName} />
           <AdminMainContent>{children}</AdminMainContent>
         </div>

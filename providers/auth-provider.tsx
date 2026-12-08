@@ -14,33 +14,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    let logoutTimer: ReturnType<typeof setTimeout> | null = null;
-
     const unsubscribe = onAuthChange(async (firebaseUser) => {
-      if (logoutTimer) {
-        clearTimeout(logoutTimer);
-        logoutTimer = null;
-      }
-
       if (firebaseUser) {
         setUser(firebaseUser);
-        const profile = await getUserDocument(firebaseUser.uid);
-        if (profile) {
-          setProfile(profile);
-        } else {
+        try {
+          const profile = await getUserDocument(firebaseUser.uid);
+          setProfile(profile ?? null);
+        } catch (error) {
+          console.error('Failed to load user profile:', error);
           setProfile(null);
+        } finally {
+          setLoading(false);
         }
-        setLoading(false);
       } else {
-        setLoading(true);
-        logoutTimer = setTimeout(() => {
-          reset();
-        }, 3000);
+        reset();
       }
     });
 
     return () => {
-      if (logoutTimer) clearTimeout(logoutTimer);
       unsubscribe();
     };
   }, [setUser, setProfile, setLoading, reset]);

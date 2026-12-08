@@ -3,7 +3,7 @@
 import { useState, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, Check, ChevronLeft, ImageIcon, Upload } from 'lucide-react';
+import { Loader2, Check, ChevronLeft, ImageIcon, Upload, Home, Building2, Plus, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -157,18 +157,19 @@ export default function CreateOrgPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border/80 bg-background">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
+    <div className="min-h-screen bg-background pb-20 md:pb-0">
+      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4 sm:px-6 md:h-16">
           <Link href="/org" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
             <ChevronLeft className="size-4" />
-            Back to organizations
+            <span className="hidden sm:inline">Back to organizations</span>
+            <span className="sm:hidden">Organizations</span>
           </Link>
           <ThemeToggle />
         </div>
       </header>
 
-      <div className="mx-auto max-w-xl px-4 py-12">
+      <div className="mx-auto max-w-xl px-4 py-6 md:py-12">
         <div className="mb-8">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">
             New organization
@@ -366,6 +367,45 @@ export default function CreateOrgPage() {
           </div>
         </Card>
       </div>
+
+      {/* Bottom-stuck mobile navigation */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
+        aria-label="Create organization mobile navigation"
+      >
+        <div className={`grid h-15 ${profile?.isAdmin ? 'grid-cols-4' : 'grid-cols-3'}`}>
+          <Link
+            href="/"
+            className="flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Home className="size-4" />
+            <span>Home</span>
+          </Link>
+          <Link
+            href="/org"
+            className="flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Building2 className="size-4" />
+            <span>Orgs</span>
+          </Link>
+          <Link
+            href="/org/create"
+            className="relative flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium text-primary before:absolute before:inset-x-4 before:top-0 before:h-0.5 before:bg-primary"
+          >
+            <Plus className="size-4" />
+            <span>New</span>
+          </Link>
+          {profile?.isAdmin && (
+            <Link
+              href="/admin/organizations"
+              className="flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <Shield className="size-4" />
+              <span>Admin</span>
+            </Link>
+          )}
+        </div>
+      </nav>
     </div>
   );
 }

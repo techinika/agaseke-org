@@ -115,7 +115,7 @@ const faqs = [
 
 export default function LandingPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-background pb-14 md:pb-0">
+    <div className="flex min-h-screen flex-col bg-background pb-16 md:pb-0">
       <PublicNav />
 
       <main className="flex-1">

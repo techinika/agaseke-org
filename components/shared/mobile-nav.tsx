@@ -1,15 +1,12 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Menu, X, Building2, Home, LogOut, Layers, Tag, HelpCircle, LogIn } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { Building2, Home, Layers, Tag, HelpCircle, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { useAuthStore } from '@/store/auth-store';
-import { logOut } from '@/lib/firebase/auth';
-import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 interface MobileNavLink {
   href: string;
@@ -20,156 +17,86 @@ interface MobileNavProps {
   navLinks?: MobileNavLink[];
 }
 
-export function MobileNav({ navLinks = [] }: MobileNavProps) {
+export function MobileNav({ navLinks: _navLinks }: MobileNavProps) {
+  const pathname = usePathname();
   const router = useRouter();
   const { user, profile } = useAuthStore();
-  const [open, setOpen] = useState(false);
 
-  async function handleLogout() {
-    const { error } = await logOut();
-    if (error) {
-      toast.error(error);
-      return;
-    }
-    router.push('/');
-  }
+  const items = [
+    { href: '/', label: 'Home', icon: Home, active: pathname === '/' },
+    { href: '/#features', label: 'Features', icon: Layers, active: false },
+    { href: '/pricing', label: 'Pricing', icon: Tag, active: pathname === '/pricing' },
+    { href: '/#faq', label: 'FAQ', icon: HelpCircle, active: false },
+  ];
 
   return (
     <>
-      <div className="flex items-center gap-1 md:hidden">
+      {/* Compact mobile top-bar actions (navigation lives at the bottom thumb zone) */}
+      <div className="flex items-center gap-1.5 md:hidden">
         <ThemeToggle />
-        <button
-          className="flex size-10 items-center justify-center rounded-lg border border-transparent hover:bg-muted"
-          onClick={() => setOpen(!open)}
-          aria-expanded={open}
-          aria-label={open ? 'Close menu' : 'Open menu'}
-          aria-controls="mobile-nav-menu"
-        >
-          {open ? <X className="size-5" /> : <Menu className="size-5" />}
-        </button>
+        {user ? (
+          <Link href="/org">
+            <Button size="sm" variant="outline" className="h-9 px-3 text-xs">
+              <Building2 className="mr-1.5 size-3.5 text-primary" />
+              {profile?.displayName?.split(' ')[0] || 'Workspace'}
+            </Button>
+          </Link>
+        ) : (
+          <Link href="/auth/signup">
+            <Button size="sm" className="h-9 px-3 text-xs">
+              Start free
+            </Button>
+          </Link>
+        )}
       </div>
-      {open && (
-        <div
-          id="mobile-nav-menu"
-          className="fixed inset-x-0 top-16 z-40 border-b border-border bg-background px-4 pb-5 pt-3 shadow-sm md:hidden"
-        >
-          <nav className="flex flex-col gap-1">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={() => setOpen(false)}
-              >
-                {link.label}
-              </Link>
-            ))}
-            <div className="my-1.5 border-t border-border/70 pt-2">
-              <ThemeToggle showLabel className="w-full justify-start" />
-            </div>
-            {user ? (
-              <>
-                <div className="flex items-center gap-3 rounded-lg border border-border/70 bg-muted/30 px-3 py-2.5">
-                  <Avatar size="sm">
-                    {user.photoURL || profile?.photoURL ? (
-                      <AvatarImage
-                        src={user.photoURL || profile?.photoURL || ''}
-                        alt={profile?.displayName || user.displayName || ''}
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : null}
-                    <AvatarFallback>
-                      {(profile?.displayName || user.displayName || user.email || 'U').charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="truncate text-sm font-medium">
-                    {profile?.displayName || user.displayName || user.email}
-                  </span>
-                </div>
-                <Link
-                  href="/org"
-                  className="mt-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
-                  onClick={() => setOpen(false)}
-                >
-                  <Building2 className="size-4 text-primary" />
-                  Organizations
-                </Link>
-                <button
-                  onClick={() => {
-                    setOpen(false);
-                    handleLogout();
-                  }}
-                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-destructive hover:bg-destructive/10"
-                >
-                  <LogOut className="size-4" />
-                  Log out
-                </button>
-              </>
-            ) : (
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <Link href="/auth/login" onClick={() => setOpen(false)}>
-                  <Button variant="outline" className="w-full">
-                    Log in
-                  </Button>
-                </Link>
-                <Link href="/auth/signup" onClick={() => setOpen(false)}>
-                  <Button className="w-full">Start free</Button>
-                </Link>
-              </div>
-            )}
-          </nav>
-        </div>
-      )}
 
-      {/* Compact mobile sticky bottom nav (<10% height) */}
+      {/* Bottom-stuck mobile navigation bar */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-background/95 backdrop-blur-md md:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
         aria-label="Mobile navigation"
       >
-        <div className="flex h-14 items-center justify-around">
-          <Link
-            href="/"
-            className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <Home className="size-4" />
-            Home
-          </Link>
-          <Link
-            href="/#features"
-            className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <Layers className="size-4" />
-            Features
-          </Link>
-          <Link
-            href="/pricing"
-            className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <Tag className="size-4" />
-            Pricing
-          </Link>
-          <Link
-            href="/#faq"
-            className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <HelpCircle className="size-4" />
-            FAQ
-          </Link>
+        <div className="grid h-15 grid-cols-5">
+          {items.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                'relative flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium transition-colors',
+                item.active
+                  ? 'text-primary before:absolute before:inset-x-4 before:top-0 before:h-0.5 before:bg-primary'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <item.icon className="size-4" />
+              <span>{item.label}</span>
+            </Link>
+          ))}
           {user ? (
             <button
+              type="button"
               onClick={() => router.push('/org')}
-              className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className={cn(
+                'relative flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium transition-colors',
+                pathname.startsWith('/org')
+                  ? 'text-primary before:absolute before:inset-x-4 before:top-0 before:h-0.5 before:bg-primary'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
             >
               <Building2 className="size-4" />
-              Orgs
+              <span>Orgs</span>
             </button>
           ) : (
             <Link
               href="/auth/login"
-              className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className={cn(
+                'relative flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium transition-colors',
+                pathname.startsWith('/auth')
+                  ? 'text-primary before:absolute before:inset-x-4 before:top-0 before:h-0.5 before:bg-primary'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
             >
               <LogIn className="size-4" />
-              Log in
+              <span>Log in</span>
             </Link>
           )}
         </div>
