@@ -2,17 +2,12 @@
 
 import { useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import {
-  ArrowRight,
-  CheckCircle2,
-  Users,
-  Shield,
-  Star,
-} from 'lucide-react';
+import { ArrowRight, Check, Users, Shield, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import PublicOrgHeader from '@/components/shared/public-org-header';
 import PublicOrgFooter from '@/components/shared/public-org-footer';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useActiveTiers } from '@/hooks/use-tiers';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
 import { useOrgMembers } from '@/hooks/use-members';
@@ -65,13 +60,13 @@ export default function JoinClient({ slug, initialOrg }: JoinClientProps) {
 
   if (orgLoading || tiersLoading || preselectedTierValid) {
     return (
-      <div className="min-h-screen py-12">
+      <div className="min-h-screen bg-background py-12">
         <div className="mx-auto max-w-5xl px-4">
           <Skeleton className="mx-auto mb-4 h-10 w-64" />
           <Skeleton className="mx-auto mb-12 h-6 w-96" />
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-96 rounded-2xl" />
+              <Skeleton key={i} className="h-96 rounded-xl" />
             ))}
           </div>
         </div>
@@ -87,106 +82,93 @@ export default function JoinClient({ slug, initialOrg }: JoinClientProps) {
 
   return (
     <BrandColorWrapper org={org}>
-      <div className="min-h-screen bg-background">
+      <div className="flex min-h-screen flex-col bg-background">
         <PublicOrgHeader org={org} slug={slug} />
-        <div className="relative h-48 bg-primary sm:h-56">
-          <div className="absolute inset-0 bg-gradient-to-t from-black/55 to-black/15" />
-          <div className="absolute inset-x-0 bottom-0 px-4 pb-6 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-5xl">
+
+        <div className="flex-1">
+          <div className="relative border-b border-border/80 bg-primary">
+            <div className="absolute inset-0 bg-black/25" />
+            <div className="relative mx-auto max-w-5xl px-4 pb-10 pt-14 sm:px-6 lg:px-8">
               <div className="flex items-end gap-4">
                 {org.logoURL && (
-                  <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 shadow-sm sm:size-20">
+                  <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/20 bg-white sm:size-20">
                     <img
                       src={org.logoURL}
                       alt={org.name}
                       referrerPolicy="no-referrer"
-                      className="size-full rounded-[10px] object-cover"
+                      className="size-full object-cover"
                     />
                   </div>
                 )}
-                <div className="pb-1">
-                  <h1 className="text-2xl font-bold text-white sm:text-3xl lg:text-4xl">
+                <div className="min-w-0">
+                  <h1 className="font-display text-2xl font-semibold text-white sm:text-3xl lg:text-4xl">
                     Join {org.name}
                   </h1>
                   {plainDescription && (
-                    <p className="mt-1 line-clamp-2 max-w-2xl text-sm text-white/85 sm:text-base">
+                    <p className="mt-1.5 line-clamp-2 max-w-2xl text-sm text-white/85">
                       {plainDescription}
                     </p>
                   )}
                   {members && (
-                    <p className="mt-1 text-xs text-white/75 tabular-nums sm:text-sm">
-                      {members.length.toLocaleString()} member{members.length !== 1 ? 's' : ''}
+                    <p className="mt-1.5 font-mono text-xs text-white/75 tabular-nums">
+                      {members.length.toLocaleString()} active member{members.length !== 1 ? 's' : ''}
                     </p>
                   )}
                 </div>
               </div>
             </div>
           </div>
-        </div>
-        <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
-          {tiers && tiers.length > 0 ? (
-            <div className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {tiers.map((tier, index) => {
-                const isFeatured = tiers.length > 1 && index === 1;
-                return (
-                  <div
-                    key={tier.id}
-                    className={`relative rounded-2xl border bg-card transition-colors ${
-                      isFeatured ? 'border-primary shadow-sm' : 'hover:border-primary/40'
-                    }`}
-                  >
-                    <div className="p-6 sm:p-8">
-                      <div className="flex items-center justify-between">
+
+          <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+            {tiers && tiers.length > 0 ? (
+              <div className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {tiers.map((tier, index) => {
+                  const isFeatured = tiers.length > 1 && index === 1;
+                  return (
+                    <div
+                      key={tier.id}
+                      className={`flex flex-col rounded-xl border bg-card p-6 sm:p-7 ${
+                        isFeatured ? 'border-primary' : 'border-border/80 hover:border-foreground/20'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
                         <div>
                           {isFeatured && (
-                            <p className="mb-1 text-xs font-semibold text-primary">
+                            <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-primary">
                               Popular tier
                             </p>
                           )}
-                          <h3 className="text-xl font-bold">{tier.name}</h3>
+                          <h2 className="text-lg font-semibold tracking-tight">{tier.name}</h2>
                         </div>
-                        <div
-                          className={`flex size-10 items-center justify-center rounded-xl ${
-                            isFeatured
-                              ? 'bg-primary text-primary-foreground'
-                              : 'bg-muted text-muted-foreground'
-                          }`}
-                        >
+                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/40">
                           {index === 0 ? (
-                            <Shield className="size-5" />
+                            <Shield className="size-4 text-primary" />
                           ) : (
-                            <Star className="size-5" />
+                            <Star className="size-4 text-primary" />
                           )}
                         </div>
                       </div>
-                      <p className="mt-2 text-sm text-muted-foreground line-clamp-2">
+
+                      <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
                         {tier.description}
                       </p>
 
-                      <div className="mt-6">
-                        <span className="text-4xl font-bold tabular-nums">
+                      <div className="mt-6 flex items-baseline gap-1 font-mono tabular-nums">
+                        <span className="text-3xl font-semibold tracking-tight">
                           {tier.price === 0 ? 'Free' : `${CURRENCY_SYMBOL}${tier.price.toLocaleString()}`}
                         </span>
                         {tier.price > 0 && (
-                          <span className="ml-1.5 text-sm text-muted-foreground">
-                            /
-                            {tier.billingCycle === 'one_time'
-                              ? 'once'
-                              : tier.billingCycle === 'monthly'
-                                ? 'month'
-                                : 'year'}
+                          <span className="text-xs text-muted-foreground">
+                            /{tier.billingCycle === 'one_time' ? 'once' : tier.billingCycle === 'monthly' ? 'mo' : 'yr'}
                           </span>
                         )}
                       </div>
 
                       {tier.benefits.length > 0 && (
-                        <ul className="mt-6 space-y-3 border-t pt-6">
+                        <ul className="mt-6 space-y-2.5 border-t border-border/70 pt-5">
                           {tier.benefits.map((benefit, i) => (
-                            <li
-                              key={i}
-                              className="flex items-start gap-3 text-sm"
-                            >
-                              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+                            <li key={i} className="flex items-start gap-2.5 text-sm">
+                              <Check className="mt-0.5 size-4 shrink-0 text-primary" />
                               <span>{benefit}</span>
                             </li>
                           ))}
@@ -194,31 +176,28 @@ export default function JoinClient({ slug, initialOrg }: JoinClientProps) {
                       )}
 
                       <Button
-                        className="mt-8 h-11 w-full text-sm font-semibold"
+                        className="mt-8 w-full"
+                        size="lg"
                         variant={isFeatured ? 'default' : 'outline'}
                         onClick={() => handleJoin(tier.id)}
                       >
                         {tier.price === 0 ? 'Join for free' : `Join ${tier.name}`}
-                        <ArrowRight className="ml-2 size-4" />
+                        <ArrowRight className="size-4" />
                       </Button>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed py-20 text-center">
-              <Users className="mx-auto mb-4 size-12 text-muted-foreground/50" />
-              <h2 className="text-xl font-semibold">
-                No membership tiers available
-              </h2>
-              <p className="mt-2 text-muted-foreground">
-                This organization hasn&apos;t set up membership options yet.
-                Check back later.
-              </p>
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            ) : (
+              <EmptyState
+                icon={Users}
+                title="No membership tiers available"
+                description="This organization hasn't published membership plans yet. Check back soon."
+              />
+            )}
+          </div>
         </div>
+
         <PublicOrgFooter />
       </div>
     </BrandColorWrapper>

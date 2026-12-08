@@ -2,14 +2,14 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useParams } from 'next/navigation';
-import { Save, Loader2, Upload, Plus, Pencil, Trash2, MessageSquare, Mail, Building2, Globe, Phone, Crown } from 'lucide-react';
+import { Save, Loader2, Upload, Plus, Pencil, Trash2, MessageSquare, Mail, Building2, Globe, Crown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/shared/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { RichTextEditor } from '@/components/shared/rich-text-editor';
 import { useOrganizationBySlug, useUpdateOrganization } from '@/hooks/use-organization';
 import { CATEGORIES, COUNTRIES, SUBSCRIPTION_PRICING } from '@/lib/constants';
@@ -279,8 +279,8 @@ export default function SettingsPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <PageHeader title="Settings" description="Configure your organization" />
+      <div className="space-y-8">
+        <PageHeader eyebrow="Configuration" title="Settings" description="Configure your organization" />
         <div className="h-64 animate-pulse rounded-xl bg-muted" />
       </div>
     );
@@ -298,18 +298,26 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Settings" description="Configure your organization settings" />
+      <PageHeader
+        eyebrow="Configuration"
+        title="Settings"
+        description="Manage identity, payouts, email delivery, and room permissions"
+      />
 
       <Card>
-        <CardContent className="pt-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10">
-                <Crown className="size-5 text-primary" />
+        <CardContent className="p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="flex size-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <Crown className="size-5" />
               </div>
               <div>
-                <p className="text-sm font-medium">Current Plan</p>
-                <p className="text-lg font-bold">{SUBSCRIPTION_PRICING[org.subscriptionPlan || 'starter'].label}</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                  Current Subscription
+                </p>
+                <p className="font-display text-lg font-semibold">
+                  {SUBSCRIPTION_PRICING[org.subscriptionPlan || 'starter'].label}
+                </p>
               </div>
             </div>
             <Link href={`/org/${slug}/subscription`}>
@@ -323,8 +331,8 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">General Information</CardTitle>
-          <CardDescription>Update your organization&apos;s public details</CardDescription>
+          <CardTitle className="font-display text-lg">General Information</CardTitle>
+          <CardDescription>Update your organization&apos;s public profile and biography</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
@@ -383,8 +391,8 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Appearance</CardTitle>
-          <CardDescription>Customize how your organization looks on its public page</CardDescription>
+          <CardTitle className="font-display text-lg">Appearance</CardTitle>
+          <CardDescription>Customize how your organization looks on its white-labeled public pages</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {isAdmin ? (
@@ -416,11 +424,11 @@ export default function SettingsPage() {
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Will be used as the org icon and favicon. Leave empty to show only the name.
+                  Used as your public emblem and browser favicon. Leave empty to display only your organization name.
                 </p>
                 {logoURL && (
                   <div className="mt-2 flex items-center gap-3">
-                    <img src={logoURL} alt="Logo preview" referrerPolicy="no-referrer" className="size-10 rounded-lg object-cover border" />
+                    <img src={logoURL} alt="Logo preview" referrerPolicy="no-referrer" className="size-10 rounded-md object-cover border" />
                     <span className="text-xs text-muted-foreground">Preview</span>
                   </div>
                 )}
@@ -452,7 +460,7 @@ export default function SettingsPage() {
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Large banner image shown at the top of your organization page.
+                  Wide editorial banner shown at the top of your public page.
                 </p>
                 {coverURL && (
                   <div className="mt-2 overflow-hidden rounded-lg border">
@@ -468,7 +476,7 @@ export default function SettingsPage() {
                     type="color"
                     value={brandColor}
                     onChange={(e) => setBrandColor(e.target.value)}
-                    className="size-10 cursor-pointer rounded-lg border bg-transparent p-0.5"
+                    className="size-10 cursor-pointer rounded-md border bg-transparent p-0.5"
                   />
                   <Input
                     value={brandColor}
@@ -477,7 +485,7 @@ export default function SettingsPage() {
                     className="w-32 font-mono text-sm"
                   />
                   <span className="text-xs text-muted-foreground">
-                    Used in email headers and CTAs
+                    Applied to buttons, links, and receipts
                   </span>
                 </div>
               </div>
@@ -494,15 +502,14 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Email Settings</CardTitle>
-          <CardDescription>Configure custom SMTP for transactional emails</CardDescription>
+          <CardTitle className="font-display text-lg">Email Settings</CardTitle>
+          <CardDescription>Configure custom SMTP for transactional notifications</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {isAdmin ? (
             <>
               <p className="text-xs text-muted-foreground">
-                By default, emails are sent through the system SMTP provider. Configure your own SMTP server
-                to send emails from your own domain. Leave empty to use system defaults.
+                By default, emails are sent through the system provider. Add your SMTP credentials to send from your own domain.
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
@@ -521,6 +528,7 @@ export default function SettingsPage() {
                     value={smtpPort}
                     onChange={(e) => setSmtpPort(e.target.value)}
                     placeholder="587"
+                    className="font-mono"
                   />
                 </div>
                 <div className="space-y-2">
@@ -543,7 +551,7 @@ export default function SettingsPage() {
                   />
                   {hasSmtpPass && (
                     <p className="text-xs text-muted-foreground">
-                      An SMTP password is currently configured. Leave empty to keep it.
+                      An SMTP password is stored securely. Leave empty to keep it unchanged.
                     </p>
                   )}
                 </div>
@@ -579,15 +587,12 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Payout Settings</CardTitle>
-          <CardDescription>Bank details for receiving payouts from donations and memberships</CardDescription>
+          <CardTitle className="font-display text-lg">Payout Settings</CardTitle>
+          <CardDescription>Bank settlement instructions for donation and membership withdrawals (USD)</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {isAdmin ? (
             <>
-              <p className="text-xs text-muted-foreground">
-                Add your bank account details so we can send you payouts. All payouts are sent in USD.
-              </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="bankName">Bank Name</Label>
@@ -614,6 +619,7 @@ export default function SettingsPage() {
                     value={bankAccountNumber}
                     onChange={(e) => setBankAccountNumber(e.target.value)}
                     placeholder="e.g. 1234567890"
+                    className="font-mono"
                   />
                 </div>
                 <div className="space-y-2">
@@ -623,6 +629,7 @@ export default function SettingsPage() {
                     value={swiftCode}
                     onChange={(e) => setSwiftCode(e.target.value)}
                     placeholder="e.g. BOFAUS3N"
+                    className="font-mono uppercase"
                   />
                 </div>
               </div>
@@ -648,15 +655,12 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Branding & Contact</CardTitle>
-          <CardDescription>Customize how your organization appears in emails and public pages</CardDescription>
+          <CardTitle className="font-display text-lg">Branding &amp; Contact</CardTitle>
+          <CardDescription>Public contact details and custom email footers</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {isAdmin ? (
             <>
-              <p className="text-xs text-muted-foreground">
-                These details appear in email footers and help supporters contact you.
-              </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="websiteUrl">Website URL</Label>
@@ -696,7 +700,7 @@ export default function SettingsPage() {
                   placeholder="Thank you for your support!"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Custom text added to the footer of all emails sent to your supporters.
+                  Included at the bottom of receipts and notifications sent to supporters.
                 </p>
               </div>
               <Button onClick={handleSaveBranding} disabled={updateOrg.isPending}>
@@ -712,10 +716,10 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <CardTitle className="text-base">Chat Rooms</CardTitle>
-              <CardDescription>Manage chat rooms and configure tier access</CardDescription>
+              <CardTitle className="font-display text-lg">Chat Rooms</CardTitle>
+              <CardDescription>Manage community channels and membership tier access</CardDescription>
             </div>
             {isAdmin && (
               <Button size="sm" onClick={() => { setEditingRoom(null); setRoomDialogOpen(true); }}>
@@ -733,19 +737,19 @@ export default function SettingsPage() {
               ))}
             </div>
           ) : rooms && rooms.length > 0 ? (
-            <div className="space-y-3">
+            <div className="divide-y divide-border/70 rounded-lg border border-border/80">
               {rooms.map((room) => (
                 <div
                   key={room.id}
-                  className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/30"
+                  className="flex items-center justify-between p-4 transition-colors hover:bg-muted/30"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                      <MessageSquare className="size-5 text-primary" />
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                      <MessageSquare className="size-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-medium truncate">{room.name}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm font-medium truncate">{room.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
                         {room.type === 'general' ? 'General' : room.type === 'members_only' ? 'Members only' : 'Tier restricted'}
                         {room.description ? ` \u00b7 ${room.description}` : ''}
                       </p>
@@ -776,24 +780,23 @@ export default function SettingsPage() {
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border border-dashed py-10 text-center">
-              <MessageSquare className="mx-auto mb-3 size-8 text-muted-foreground/50" />
-              <p className="text-sm font-medium text-muted-foreground">No chat rooms yet</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Create chat rooms for your members to communicate.
-              </p>
-              {isAdmin && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-4"
-                  onClick={() => { setEditingRoom(null); setRoomDialogOpen(true); }}
-                >
-                  <Plus className="mr-2 size-4" />
-                  Create your first room
-                </Button>
-              )}
-            </div>
+            <EmptyState
+              icon={MessageSquare}
+              title="No chat rooms yet"
+              description="Create chat rooms for your members to collaborate."
+              action={
+                isAdmin ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => { setEditingRoom(null); setRoomDialogOpen(true); }}
+                  >
+                    <Plus className="mr-2 size-4" />
+                    Create your first room
+                  </Button>
+                ) : undefined
+              }
+            />
           )}
         </CardContent>
       </Card>

@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Separator } from '@/components/ui/separator';
+import { PageHeader } from '@/components/shared/page-header';
 import { EmptyState } from '@/components/shared/empty-state';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
 import { useAuthStore } from '@/store/auth-store';
@@ -36,10 +36,11 @@ export default function MyMembershipPage() {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-2xl py-12 text-center">
-        <h1 className="text-2xl font-bold">Sign in to view your membership</h1>
+      <div className="mx-auto max-w-2xl py-16 text-center space-y-4">
+        <h1 className="font-display text-2xl font-semibold tracking-tight">Sign in to view your membership</h1>
+        <p className="text-sm text-muted-foreground">Access your membership status, renewal schedule, and benefits.</p>
         <Link href={`/auth/login?redirect=/org/${slug}/my-membership`}>
-          <Button className="mt-4">Sign in</Button>
+          <Button>Sign in</Button>
         </Link>
       </div>
     );
@@ -67,25 +68,26 @@ export default function MyMembershipPage() {
 
   return (
     <div className="mx-auto max-w-2xl py-8 space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold">My Membership</h1>
-        <p className="text-muted-foreground">{org?.name}</p>
-      </div>
+      <PageHeader
+        eyebrow="Membership"
+        title="My Membership"
+        description={org?.name || undefined}
+      />
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-xl">{tier.name}</CardTitle>
+              <CardTitle className="font-display text-xl">{tier.name}</CardTitle>
               <CardDescription>{org?.name}</CardDescription>
             </div>
             <Badge
               className={
                 membership.status === 'active'
-                  ? 'bg-success text-success-foreground'
+                  ? 'bg-success text-success-foreground capitalize'
                   : membership.status === 'expired'
-                    ? 'bg-destructive text-destructive-foreground'
-                    : undefined
+                    ? 'bg-destructive text-destructive-foreground capitalize'
+                    : 'capitalize'
               }
             >
               {membership.status}
@@ -93,50 +95,52 @@ export default function MyMembershipPage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <p className="text-sm text-muted-foreground">Price</p>
-              <p className="text-lg font-semibold">
+          <div className="grid grid-cols-2 divide-x divide-y overflow-hidden rounded-lg border border-border/80 bg-muted/20">
+            <div className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Price</p>
+              <p className="mt-1 font-mono text-lg font-semibold tabular-nums">
                 {tier.price.toLocaleString()} {CURRENCY}
-                <span className="text-sm font-normal text-muted-foreground">
+                <span className="font-sans text-xs font-normal text-muted-foreground">
                   /{tier.billingCycle === 'one_time' ? 'once' : tier.billingCycle}
                 </span>
               </p>
             </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Member since</p>
-              <p className="text-lg font-semibold">
+            <div className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Member since</p>
+              <p className="mt-1 font-mono text-lg font-semibold tabular-nums">
                 {format(membership.startDate.toDate(), 'MMM d, yyyy')}
               </p>
             </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Renewal date</p>
-              <p className="text-lg font-semibold">
+            <div className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Renewal date</p>
+              <p className="mt-1 font-mono text-lg font-semibold tabular-nums">
                 {membership.renewsAt ? format(membership.renewsAt.toDate(), 'MMM d, yyyy') : '—'}
               </p>
             </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Auto-renew</p>
-              <p className="text-lg font-semibold flex items-center gap-1">
-                <RefreshCw className="size-4" />
+            <div className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Auto-renew</p>
+              <p className="mt-1 flex items-center gap-1.5 text-lg font-semibold">
+                <RefreshCw className="size-4 text-muted-foreground" />
                 {membership.autoRenew ? 'Enabled' : 'Disabled'}
               </p>
             </div>
           </div>
 
-          <Separator />
-
-          <div>
-            <p className="mb-3 text-sm font-medium">Your benefits</p>
-            <div className="space-y-2">
-              {tier.benefits.map((benefit, i) => (
-                <div key={i} className="flex items-start gap-2 text-sm">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
-                  <span>{benefit}</span>
-                </div>
-              ))}
+          {tier.benefits.length > 0 && (
+            <div className="space-y-3 border-t pt-5">
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                Included Benefits
+              </p>
+              <div className="space-y-2.5">
+                {tier.benefits.map((benefit, i) => (
+                  <div key={i} className="flex items-start gap-2.5 text-sm">
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+                    <span>{benefit}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </CardContent>
       </Card>
     </div>

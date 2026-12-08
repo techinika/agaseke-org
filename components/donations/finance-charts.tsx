@@ -14,7 +14,9 @@ import {
   Cell,
   Legend,
 } from 'recharts';
+import { BarChart3 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { EmptyState } from '@/components/shared/empty-state';
 import { Transaction } from '@/types/transaction';
 import { CURRENCY } from '@/lib/constants';
 import { format, startOfMonth } from 'date-fns';
@@ -59,9 +61,11 @@ export function FinanceCharts({ transactions }: FinanceChartsProps) {
 
   if (transactions.length === 0) {
     return (
-      <div className="text-center py-12 text-muted-foreground">
-        No transaction data available yet.
-      </div>
+      <EmptyState
+        icon={BarChart3}
+        title="No transaction charts yet"
+        description="Monthly revenue and contribution breakdowns appear automatically once your first transactions settle."
+      />
     );
   }
 
@@ -69,7 +73,7 @@ export function FinanceCharts({ transactions }: FinanceChartsProps) {
     <div className="grid gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Revenue by Month</CardTitle>
+          <CardTitle className="font-display text-lg">Revenue by Month</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="h-72">
@@ -91,7 +95,7 @@ export function FinanceCharts({ transactions }: FinanceChartsProps) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Revenue by Type</CardTitle>
+          <CardTitle className="font-display text-lg">Revenue by Type</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="h-72">

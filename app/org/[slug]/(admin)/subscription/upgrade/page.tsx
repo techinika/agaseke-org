@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { PageHeader } from '@/components/shared/page-header';
 import {
   SUBSCRIPTION_PRICING,
   type SubscriptionPlan,
@@ -98,50 +99,52 @@ function UpgradePageContent() {
   const currentInfo = SUBSCRIPTION_PRICING[currentPlan];
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-8">
+      <div className="space-y-3">
         <Button
           variant="ghost"
           size="sm"
           onClick={() => router.push(`/org/${slug}/subscription`)}
-          className="mb-2 -ml-2"
+          className="-ml-2"
         >
           <ArrowLeft className="mr-2 size-4" />
           Back to subscription
         </Button>
-        <h1 className="text-2xl font-bold">Change Plan</h1>
-        <p className="text-muted-foreground">
-          Currently on <strong>{currentInfo.label}</strong> plan
-        </p>
+        <PageHeader
+          eyebrow="Billing"
+          title="Change Plan"
+          description={`Currently active on the ${currentInfo.label} plan`}
+        />
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Subscription Duration</CardTitle>
-          <CardDescription>Select how many months to commit to</CardDescription>
+          <CardTitle className="font-display text-lg">Subscription Duration</CardTitle>
+          <CardDescription>Select billing commitment (1–{MAX_SUBSCRIPTION_MONTHS} months)</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
               size="icon"
-              className="size-8 shrink-0"
+              className="size-9 shrink-0"
               onClick={() => setMonths(Math.max(1, months - 1))}
               disabled={months <= 1}
             >
               <Minus className="size-4" />
             </Button>
-            <div className="flex gap-1 flex-wrap justify-center flex-1">
+            <div className="flex flex-1 flex-wrap justify-center gap-1.5">
               {Array.from({ length: MAX_SUBSCRIPTION_MONTHS }, (_, i) => i + 1).map((m) => (
                 <button
                   key={m}
+                  type="button"
                   onClick={() => setMonths(m)}
-                  className={`h-8 min-w-8 rounded-md px-2 text-xs font-medium transition-colors ${
+                  className={`h-9 min-w-9 rounded-md border px-2.5 font-mono text-xs font-medium tabular-nums transition-colors ${
                     m === months
-                      ? 'bg-primary text-primary-foreground'
+                      ? 'border-primary bg-primary text-primary-foreground'
                       : m >= MIN_MONTHS_FOR_DISCOUNT
-                        ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/50'
-                        : 'bg-background hover:bg-muted'
+                        ? 'border-success/30 bg-success/10 text-success hover:bg-success/20'
+                        : 'bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
                   }`}
                 >
                   {m}
@@ -151,7 +154,7 @@ function UpgradePageContent() {
             <Button
               variant="outline"
               size="icon"
-              className="size-8 shrink-0"
+              className="size-9 shrink-0"
               onClick={() => setMonths(Math.min(MAX_SUBSCRIPTION_MONTHS, months + 1))}
               disabled={months >= MAX_SUBSCRIPTION_MONTHS}
             >
@@ -159,9 +162,9 @@ function UpgradePageContent() {
             </Button>
           </div>
           {months >= MIN_MONTHS_FOR_DISCOUNT && (
-            <div className="flex items-center gap-2 mt-3 text-sm text-green-600 dark:text-green-400">
-              <Tag className="size-4" />
-              {MULTI_MONTH_DISCOUNT_RATE * 100}% discount applied for {months} months!
+            <div className="mt-3 flex items-center gap-2 text-sm font-medium text-success">
+              <Tag className="size-4 shrink-0" />
+              {MULTI_MONTH_DISCOUNT_RATE * 100}% discount applied for {months} months
             </div>
           )}
         </CardContent>
@@ -184,7 +187,7 @@ function UpgradePageContent() {
                     ) : (
                       <ArrowDown className="size-5 text-muted-foreground" />
                     )}
-                    <CardTitle className="text-lg">{planInfo.label}</CardTitle>
+                    <CardTitle className="font-display text-lg">{planInfo.label}</CardTitle>
                   </div>
                   <Badge variant={isHigher ? 'default' : 'outline'}>
                     {isHigher ? 'Upgrade' : 'Downgrade'}
@@ -198,53 +201,53 @@ function UpgradePageContent() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <span className="text-3xl font-bold">
+                  <span className="font-mono text-3xl font-bold tabular-nums">
                     {pricing.total === 0 ? 'Free' : `$${formatPrice(pricing.total)}`}
                   </span>
                   {pricing.total > 0 && (
-                    <span className="text-muted-foreground">/{months}mo</span>
+                    <span className="text-sm text-muted-foreground tabular-nums">/{months}mo</span>
                   )}
                   {pricing.hasDiscount && (
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground tabular-nums">
                       ${formatPrice(pricing.monthlyRate)}/mo &middot; save {(MULTI_MONTH_DISCOUNT_RATE * 100).toFixed(0)}%
                     </p>
                   )}
                 </div>
 
                 {pricing.hasDiscount && (
-                  <div className="flex items-center gap-2 rounded-lg bg-green-50 dark:bg-green-900/20 px-3 py-2 text-sm text-green-700 dark:text-green-400">
-                    <Tag className="size-4" />
+                  <div className="flex items-center gap-2 rounded-md bg-success/10 px-3 py-2 text-xs font-medium text-success tabular-nums">
+                    <Tag className="size-3.5 shrink-0" />
                     Save ${formatPrice(pricing.discountAmount)} ({(MULTI_MONTH_DISCOUNT_RATE * 100).toFixed(0)}% off)
                   </div>
                 )}
 
-                <div className="rounded-lg bg-muted/50 px-3 py-2 text-center text-sm font-medium">
+                <div className="rounded-md bg-muted/50 px-3 py-2 text-center font-mono text-xs font-medium tabular-nums">
                   {(planInfo.platformFeeRate * 100).toFixed(0)}% transaction fee
                 </div>
 
                 <Separator />
 
                 {isHigher && (
-                  <div className="rounded-lg bg-muted/50 p-4">
-                    <h4 className="text-sm font-medium mb-2">What you get</h4>
-                    <ul className="space-y-2">
-                      <li className="flex items-center gap-2 text-sm">
-                        <Check className="size-4 text-primary" />
+                  <div className="rounded-md bg-muted/40 p-4">
+                    <h4 className="mb-2 text-sm font-medium">What you get</h4>
+                    <ul className="space-y-2 text-sm">
+                      <li className="flex items-center gap-2">
+                        <Check className="size-4 shrink-0 text-primary" />
                         <span>{(planInfo.platformFeeRate * 100).toFixed(0)}% transaction fee</span>
                       </li>
-                      <li className="flex items-center gap-2 text-sm">
-                        <Check className="size-4 text-primary" />
-                        <span>Up to {planInfo.maxMembers === Infinity ? '∞' : planInfo.maxMembers.toLocaleString()} members</span>
+                      <li className="flex items-center gap-2">
+                        <Check className="size-4 shrink-0 text-primary" />
+                        <span>Up to {planInfo.maxMembers === Infinity ? 'Unlimited' : planInfo.maxMembers.toLocaleString()} members</span>
                       </li>
                       {pricing.hasDiscount && (
-                        <li className="flex items-center gap-2 text-sm">
-                          <Check className="size-4 text-green-600 dark:text-green-400" />
+                        <li className="flex items-center gap-2">
+                          <Check className="size-4 shrink-0 text-success" />
                           <span>Save ${formatPrice(pricing.discountAmount)} with {months}-month commitment</span>
                         </li>
                       )}
                       {planKey === 'enterprise' && (
-                        <li className="flex items-center gap-2 text-sm">
-                          <Check className="size-4 text-primary" />
+                        <li className="flex items-center gap-2">
+                          <Check className="size-4 shrink-0 text-primary" />
                           <span>Custom domain name</span>
                         </li>
                       )}
@@ -253,15 +256,11 @@ function UpgradePageContent() {
                 )}
 
                 {!isHigher && planKey === 'starter' && (
-                  <div className="rounded-lg bg-muted/50 p-4">
-                    <h4 className="text-sm font-medium mb-2">Changes with Starter</h4>
-                    <ul className="space-y-2">
-                      <li className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <span>Transaction fee increases to 10%</span>
-                      </li>
-                      <li className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <span>Member limit reduced to 500</span>
-                      </li>
+                  <div className="rounded-md bg-muted/40 p-4">
+                    <h4 className="mb-2 text-sm font-medium">Changes with Starter</h4>
+                    <ul className="space-y-2 text-sm text-muted-foreground">
+                      <li>Transaction fee increases to 10%</li>
+                      <li>Member limit reduced to 500</li>
                     </ul>
                   </div>
                 )}

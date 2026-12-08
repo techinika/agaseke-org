@@ -20,7 +20,7 @@ import { toast } from 'sonner';
 
 const navLinks = [
   { href: '/#how-it-works', label: 'How it works' },
-  { href: '/#features', label: 'Features' },
+  { href: '/#features', label: 'Capabilities' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/#faq', label: 'FAQ' },
 ];
@@ -39,29 +39,31 @@ export function PublicNav() {
   }
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/90 backdrop-blur-md">
+    <header className="sticky top-0 z-50 w-full border-b border-border/80 bg-background/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-          <span className="text-lg font-bold tracking-tight"><span className="text-primary">Q</span>uorum.</span>
+          <span className="font-display text-xl font-bold tracking-tight text-foreground">
+            Quorum<span className="text-primary">.</span>
+          </span>
         </Link>
 
-        <nav className="hidden items-center gap-6 md:flex">
+        <nav className="hidden items-center gap-7 md:flex">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="whitespace-nowrap shrink-0 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline underline-offset-4"
+              className="shrink-0 whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               {link.label}
             </Link>
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2.5 md:flex">
           <ThemeToggle />
           {user ? (
             <DropdownMenu>
-              <DropdownMenuTrigger className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground outline-none">
+              <DropdownMenuTrigger className="flex h-10 items-center gap-2 rounded-lg border border-border/70 bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted outline-none">
                 <Avatar size="sm">
                   {user.photoURL || profile?.photoURL ? (
                     <AvatarImage
@@ -70,10 +72,14 @@ export function PublicNav() {
                       referrerPolicy="no-referrer"
                     />
                   ) : null}
-                  <AvatarFallback>{(profile?.displayName || user.displayName || user.email || 'U').charAt(0).toUpperCase()}</AvatarFallback>
+                  <AvatarFallback>
+                    {(profile?.displayName || user.displayName || user.email || 'U').charAt(0).toUpperCase()}
+                  </AvatarFallback>
                 </Avatar>
-                <span className="max-w-[120px] truncate">{profile?.displayName || user.displayName || user.email}</span>
-                <ChevronDown className="size-3.5" />
+                <span className="max-w-[140px] truncate">
+                  {profile?.displayName || user.displayName || user.email}
+                </span>
+                <ChevronDown className="size-3.5 text-muted-foreground" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" sideOffset={8}>
                 <DropdownMenuItem onClick={() => router.push('/org')}>
@@ -90,10 +96,14 @@ export function PublicNav() {
           ) : (
             <>
               <Link href="/auth/login">
-                <Button variant="ghost" size="sm" className="text-sm font-medium whitespace-nowrap">Log in</Button>
+                <Button variant="ghost" size="sm" className="h-9 px-3.5 text-sm font-medium">
+                  Log in
+                </Button>
               </Link>
               <Link href="/auth/signup">
-                <Button size="sm" className="whitespace-nowrap">Get started</Button>
+                <Button size="sm" className="h-9 px-4 text-sm font-medium">
+                  Start free
+                </Button>
               </Link>
             </>
           )}

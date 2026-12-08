@@ -9,11 +9,13 @@ export function AdminMainContent({ children }: { children: React.ReactNode }) {
   return (
     <main
       className={cn(
-        'flex-1 overflow-auto transition-all duration-200',
+        'flex-1 overflow-auto bg-background transition-all duration-200',
         sidebarOpen ? 'lg:pl-64' : 'sm:pl-14'
       )}
     >
-      <div className="mx-auto max-w-7xl p-4 pt-20 lg:px-8 lg:pt-8">{children}</div>
+      <div className="mx-auto max-w-7xl px-4 pb-12 pt-20 sm:px-6 lg:px-10 lg:pt-9">
+        {children}
+      </div>
     </main>
   );
 }

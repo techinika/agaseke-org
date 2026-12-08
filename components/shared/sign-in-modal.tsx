@@ -75,7 +75,6 @@ export function SignInModal({ open, onOpenChange, redirectPath }: SignInModalPro
             onChange={(e) => setEmail(e.target.value)}
             required
             autoComplete="email"
-            className="h-11"
           />
         </div>
         <div className="space-y-2">
@@ -83,7 +82,7 @@ export function SignInModal({ open, onOpenChange, redirectPath }: SignInModalPro
             <Label htmlFor="modal-password">Password</Label>
             <Link
               href="/auth/forgot-password"
-              className="text-xs font-medium text-muted-foreground hover:text-primary transition-colors"
+              className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
               onClick={() => onOpenChange(false)}
             >
               Forgot password?
@@ -98,18 +97,19 @@ export function SignInModal({ open, onOpenChange, redirectPath }: SignInModalPro
               onChange={(e) => setPassword(e.target.value)}
               required
               autoComplete="current-password"
-              className="h-11 pr-10"
+              className="pr-10"
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
               {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
         </div>
-        <Button type="submit" className="w-full h-11 text-base font-medium shadow-sm" disabled={isLoading}>
+        <Button type="submit" className="w-full" disabled={isLoading}>
           {isLoading ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
           Sign in
         </Button>
@@ -117,14 +117,14 @@ export function SignInModal({ open, onOpenChange, redirectPath }: SignInModalPro
 
       <div className="relative">
         <Separator />
-        <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-popover px-3 text-xs text-muted-foreground">
-          OR
+        <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-popover px-3 text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+          Or
         </span>
       </div>
 
       <Button
         variant="outline"
-        className="w-full h-11 text-sm font-medium"
+        className="w-full"
         onClick={handleGoogleLogin}
         disabled={isGoogleLoading}
       >
@@ -156,12 +156,11 @@ export function SignInModal({ open, onOpenChange, redirectPath }: SignInModalPro
 
   return (
     <>
-      {/* Desktop: centered dialog */}
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="hidden sm:block sm:max-w-sm" showCloseButton overlayClassName="hidden sm:block">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <LogIn className="size-4" />
+            <DialogTitle className="flex items-center gap-2 font-display text-xl">
+              <LogIn className="size-4 text-primary" />
               Sign in
             </DialogTitle>
             <DialogDescription>
@@ -174,12 +173,11 @@ export function SignInModal({ open, onOpenChange, redirectPath }: SignInModalPro
         </DialogContent>
       </Dialog>
 
-      {/* Mobile: bottom sheet with slide-up */}
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent side="bottom" className="block sm:hidden rounded-t-2xl px-6 pb-8 pt-6" showCloseButton overlayClassName="block sm:hidden">
           <SheetHeader className="px-0 pb-2">
-            <SheetTitle className="flex items-center gap-2">
-              <LogIn className="size-4" />
+            <SheetTitle className="flex items-center gap-2 font-display text-xl">
+              <LogIn className="size-4 text-primary" />
               Sign in
             </SheetTitle>
             <SheetDescription>

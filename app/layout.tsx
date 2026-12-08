@@ -1,10 +1,16 @@
 import type { Metadata } from 'next';
-import { Sora, JetBrains_Mono } from 'next/font/google';
+import { Fraunces, Sora, JetBrains_Mono } from 'next/font/google';
 import { Suspense } from 'react';
 import './globals.css';
 import { Providers } from '@/providers/providers';
 import { GoogleAnalytics } from '@/components/shared/google-analytics';
 import { PWARegister } from '@/components/shared/pwa-register';
+
+const fraunces = Fraunces({
+  variable: '--font-display',
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+});
 
 const sora = Sora({
   variable: '--font-sans',
@@ -56,7 +62,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sora.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${fraunces.variable} ${sora.variable} ${jetbrainsMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">

@@ -87,37 +87,48 @@ export default function DonationsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
+        eyebrow="Fundraising"
         title="Donations"
-        description="Track and manage all donations received"
+        description="Track donor contributions and settled balances"
         action={<ManualDonationForm orgId={orgId} slug={slug} />}
       />
+
       {(pendingCount > 0 || failedCount > 0) && (
-        <div className="flex flex-wrap gap-3">
+        <div className="grid max-w-md grid-cols-2 divide-x overflow-hidden rounded-lg border border-border/80 bg-card tabular-nums">
           {pendingCount > 0 && (
-            <div className="rounded-lg border bg-card px-4 py-3 tabular-nums">
-              <p className="text-xs text-muted-foreground">Pending</p>
-              <p className="text-lg font-semibold text-amber-600 dark:text-amber-400">{pendingCount} donations</p>
+            <div className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Pending</p>
+              <p className="mt-1 font-mono text-lg font-semibold text-amber-600 dark:text-amber-400">
+                {pendingCount} gifts
+              </p>
               <p className="text-xs text-muted-foreground">{pendingTotal.toLocaleString()} {CURRENCY}</p>
             </div>
           )}
           {failedCount > 0 && (
-            <div className="rounded-lg border bg-card px-4 py-3 tabular-nums">
-              <p className="text-xs text-muted-foreground">Failed</p>
-              <p className="text-lg font-semibold text-destructive">{failedCount} donations</p>
+            <div className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Failed</p>
+              <p className="mt-1 font-mono text-lg font-semibold text-destructive">
+                {failedCount} gifts
+              </p>
               <p className="text-xs text-muted-foreground">{failedTotal.toLocaleString()} {CURRENCY}</p>
             </div>
           )}
         </div>
       )}
+
       {availableForWithdrawal > 0 && (
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Available organization payout balance</p>
-                <p className="text-2xl font-bold tabular-nums">{availableForWithdrawal.toLocaleString()} {CURRENCY}</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                  Available Payout Balance
+                </p>
+                <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
+                  {availableForWithdrawal.toLocaleString()} {CURRENCY}
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground tabular-nums">
                   {availableForWithdrawal < MIN_WITHDRAWAL_AMOUNT
                     ? `Minimum withdrawal amount is ${MIN_WITHDRAWAL_AMOUNT} ${CURRENCY}`
@@ -127,19 +138,23 @@ export default function DonationsPage() {
               <Button
                 onClick={handleRequestWithdrawal}
                 disabled={requestWithdrawal.isPending || hasPendingWithdrawal || availableForWithdrawal < MIN_WITHDRAWAL_AMOUNT}
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {requestWithdrawal.isPending ? (
                   <RefreshCw className="mr-2 size-4 animate-spin" />
                 ) : (
                   <Banknote className="mr-2 size-4" />
                 )}
-                {hasPendingWithdrawal ? 'Withdrawal pending' : availableForWithdrawal < MIN_WITHDRAWAL_AMOUNT ? `Min. ${MIN_WITHDRAWAL_AMOUNT} ${CURRENCY}` : 'Request withdrawal'}
+                {hasPendingWithdrawal
+                  ? 'Withdrawal pending'
+                  : availableForWithdrawal < MIN_WITHDRAWAL_AMOUNT
+                    ? `Min. ${MIN_WITHDRAWAL_AMOUNT} ${CURRENCY}`
+                    : 'Request withdrawal'}
               </Button>
             </div>
           </CardContent>
         </Card>
       )}
+
       <DonationTable donations={activeDonations} isLoading={isLoading} />
     </div>
   );

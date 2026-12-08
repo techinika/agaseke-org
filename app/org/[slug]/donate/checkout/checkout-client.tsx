@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Loader2, ArrowLeft, Heart } from 'lucide-react';
+import { Loader2, ArrowLeft, Heart, Lock, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -149,12 +149,12 @@ export default function DonationCheckoutClient({ slug, initialOrg }: DonationChe
     return (
       <OrgCheckoutLayout org={org} slug={slug}>
         <div className="mx-auto max-w-lg px-4 py-12 text-center">
-          <h2 className="text-xl font-bold">Invalid donation amount</h2>
+          <h2 className="font-display text-2xl font-semibold">Invalid donation amount</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             Please choose a donation amount of at least 1 {CURRENCY}.
           </p>
-          <Button variant="outline" className="mt-4" onClick={() => router.push(`/org/${slug}/donate`)}>
-            <ArrowLeft className="mr-2 size-4" />
+          <Button variant="outline" className="mt-5" onClick={() => router.push(`/org/${slug}/donate`)}>
+            <ArrowLeft className="size-4" />
             Choose amount
           </Button>
         </div>
@@ -164,56 +164,72 @@ export default function DonationCheckoutClient({ slug, initialOrg }: DonationChe
 
   return (
     <OrgCheckoutLayout org={org} slug={slug}>
-      <div className="mx-auto w-full max-w-lg px-4 py-8 sm:py-12">
+      <div className="mx-auto w-full max-w-lg px-4 py-10 sm:py-14">
         <Card className="overflow-hidden">
-          <CardHeader className="space-y-1 border-b bg-muted/30 pb-4 sm:pb-6">
-            <CardTitle className="text-lg sm:text-xl">Complete your donation</CardTitle>
-            <CardDescription>To {org.name}</CardDescription>
+          <CardHeader className="border-b border-border/70 bg-muted/25">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-primary">
+              Donation checkout
+            </p>
+            <CardTitle className="font-display text-2xl font-semibold">
+              Complete your donation
+            </CardTitle>
+            <CardDescription>Supporting {org.name}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6 p-4 sm:p-6">
-            <div className="rounded-lg border bg-muted/40 p-4">
+          <CardContent className="space-y-5 pt-5">
+            <div className="rounded-xl border border-border/80 bg-muted/20 p-5">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="font-semibold">
                     {frequency === 'one_time' ? 'One-time donation' : `${frequency === 'monthly' ? 'Monthly' : 'Annual'} donation`}
                   </p>
                   {campaign && (
-                    <p className="text-xs text-muted-foreground">Campaign: {campaign.title}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">Campaign: {campaign.title}</p>
                   )}
                 </div>
                 <div className="text-left sm:text-right">
-                  <p className="text-xl font-bold tabular-nums">
+                  <p className="font-mono text-2xl font-semibold tabular-nums">
                     {feeBreakdown.totalToPay.toLocaleString()} {CURRENCY}
                   </p>
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
-                <span>Donor: <strong className="font-medium text-foreground">{donorName}</strong></span>
+              <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/70 pt-3 text-xs text-muted-foreground">
+                <span>
+                  Donor: <strong className="font-medium text-foreground">{donorName}</strong>
+                </span>
                 {message && (
                   <>
-                    <span aria-hidden="true">·</span>
-                    <span className="truncate max-w-56">&ldquo;{message}&rdquo;</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span className="max-w-60 truncate">&ldquo;{message}&rdquo;</span>
                   </>
                 )}
               </div>
             </div>
+
+            <div className="flex items-center justify-center gap-5 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <Lock className="size-3.5" /> Encrypted checkout
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Shield className="size-3.5" /> Powered by PesaPal
+              </span>
+            </div>
           </CardContent>
-          <div className="flex flex-col gap-3 border-t p-4 sm:flex-row sm:p-6">
+          <div className="flex flex-col gap-3 border-t border-border/70 px-6 py-4 sm:flex-row">
             <Button
               variant="outline"
               className="order-2 sm:order-1"
               onClick={() => router.push(`/org/${slug}/donate`)}
             >
-              <ArrowLeft className="mr-2 size-4" />
+              <ArrowLeft className="size-4" />
               Edit donation
             </Button>
             <Button
-              className="order-1 flex-1 sm:order-2 tabular-nums"
+              className="order-1 flex-1 tabular-nums sm:order-2"
               size="lg"
               disabled={isProcessing}
               onClick={handlePay}
             >
-              {isProcessing && <Loader2 className="mr-2 size-4 animate-spin" />}
+              {isProcessing && <Loader2 className="size-4 animate-spin" />}
               Pay {feeBreakdown.totalToPay.toLocaleString()} {CURRENCY}
             </Button>
           </div>

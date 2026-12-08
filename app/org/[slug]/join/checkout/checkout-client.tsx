@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Loader2, ArrowLeft, CheckCircle2, Users } from 'lucide-react';
+import { Loader2, ArrowLeft, Check, Users, Lock, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -200,10 +200,10 @@ export default function JoinCheckoutClient({ slug, initialOrg }: JoinCheckoutCli
     return (
       <OrgCheckoutLayout org={org} slug={slug}>
         <div className="mx-auto max-w-lg px-4 py-12 text-center">
-          <h2 className="text-xl font-bold">Tier not found</h2>
-          <p className="mt-2 text-muted-foreground">This membership tier doesn&apos;t exist.</p>
-          <Button variant="outline" className="mt-4" onClick={() => router.push(`/org/${slug}/join`)}>
-            <ArrowLeft className="mr-2 size-4" />
+          <h2 className="font-display text-2xl font-semibold">Tier not found</h2>
+          <p className="mt-2 text-sm text-muted-foreground">This membership tier doesn&apos;t exist.</p>
+          <Button variant="outline" className="mt-5" onClick={() => router.push(`/org/${slug}/join`)}>
+            <ArrowLeft className="size-4" />
             Back to tiers
           </Button>
         </div>
@@ -215,53 +215,69 @@ export default function JoinCheckoutClient({ slug, initialOrg }: JoinCheckoutCli
 
   return (
     <OrgCheckoutLayout org={org} slug={slug}>
-      <div className="mx-auto w-full max-w-lg px-4 py-8 sm:py-12">
+      <div className="mx-auto w-full max-w-lg px-4 py-10 sm:py-14">
         <Card className="overflow-hidden">
-          <CardHeader className="space-y-1 border-b bg-muted/30 pb-4 sm:pb-6">
-            <CardTitle className="text-lg sm:text-xl">Complete your membership</CardTitle>
-            <CardDescription>Join {org.name} as a {tier.name} member</CardDescription>
+          <CardHeader className="border-b border-border/70 bg-muted/25">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-primary">
+              Membership checkout
+            </p>
+            <CardTitle className="font-display text-2xl font-semibold">
+              Complete your membership
+            </CardTitle>
+            <CardDescription>
+              Joining {org.name} &middot; {tier.name}
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6 p-4 sm:p-6">
-            <div className="rounded-lg border bg-muted/40 p-4">
+          <CardContent className="space-y-5 pt-5">
+            <div className="rounded-xl border border-border/80 bg-muted/20 p-5">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="font-semibold">{tier.name}</p>
                   <p className="text-sm text-muted-foreground">{tier.description}</p>
                 </div>
                 <div className="text-left sm:text-right">
-                  <p className="text-xl font-bold tabular-nums">
+                  <p className="font-mono text-2xl font-semibold tabular-nums">
                     {totalToPay === 0 ? 'Free' : `${totalToPay.toLocaleString()} ${CURRENCY}`}
                   </p>
                 </div>
               </div>
               {tier.benefits.length > 0 && (
-                <ul className="mt-4 space-y-2 border-t pt-3">
+                <ul className="mt-4 space-y-2 border-t border-border/70 pt-4">
                   {tier.benefits.map((b, i) => (
                     <li key={i} className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <CheckCircle2 className="size-3.5 shrink-0 text-success" />
+                      <Check className="size-3.5 shrink-0 text-primary" />
                       <span>{b}</span>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
+
+            <div className="flex items-center justify-center gap-5 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <Lock className="size-3.5" /> Encrypted checkout
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Shield className="size-3.5" /> Powered by PesaPal
+              </span>
+            </div>
           </CardContent>
-          <div className="flex flex-col gap-3 border-t p-4 sm:flex-row sm:p-6">
+          <div className="flex flex-col gap-3 border-t border-border/70 px-6 py-4 sm:flex-row">
             <Button
               variant="outline"
               className="order-2 sm:order-1"
               onClick={() => router.push(`/org/${slug}/join`)}
             >
-              <ArrowLeft className="mr-2 size-4" />
+              <ArrowLeft className="size-4" />
               Choose tier
             </Button>
             <Button
-              className="order-1 flex-1 sm:order-2 tabular-nums"
+              className="order-1 flex-1 tabular-nums sm:order-2"
               size="lg"
               disabled={isProcessing}
               onClick={handlePayment}
             >
-              {isProcessing && <Loader2 className="mr-2 size-4 animate-spin" />}
+              {isProcessing && <Loader2 className="size-4 animate-spin" />}
               {totalToPay === 0 ? 'Activate membership' : `Pay ${totalToPay.toLocaleString()} ${CURRENCY}`}
             </Button>
           </div>

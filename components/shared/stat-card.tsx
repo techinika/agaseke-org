@@ -12,24 +12,39 @@ interface StatCardProps {
 
 export function StatCard({ title, value, icon: Icon, description, trend, className }: StatCardProps) {
   return (
-    <div className={cn('rounded-xl border bg-card p-5 text-card-foreground', className)}>
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-muted-foreground">{title}</p>
-        <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10">
+    <div
+      className={cn(
+        'flex flex-col justify-between rounded-xl border border-border/80 bg-card p-5 text-card-foreground',
+        className
+      )}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+          {title}
+        </p>
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/40">
           <Icon className="size-4 text-primary" />
         </div>
       </div>
-      <div className="mt-3">
-        <p className="text-2xl font-bold tabular-nums">{value}</p>
+      <div className="mt-3.5">
+        <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-[26px]">
+          {value}
+        </p>
         {(description || trend) && (
-          <div className="mt-1 flex items-center gap-2">
+          <div className="mt-1.5 flex items-center gap-2">
             {trend && (
-              <span className={cn('text-xs font-medium tabular-nums', trend.positive ? 'text-success' : 'text-destructive')}>
-                {trend.positive ? '+' : ''}{trend.value}%
+              <span
+                className={cn(
+                  'font-mono text-xs font-medium tabular-nums',
+                  trend.positive ? 'text-success' : 'text-destructive'
+                )}
+              >
+                {trend.positive ? '+' : ''}
+                {trend.value}%
               </span>
             )}
             {description && (
-              <span className="text-xs text-muted-foreground">{description}</span>
+              <span className="truncate text-xs text-muted-foreground">{description}</span>
             )}
           </div>
         )}

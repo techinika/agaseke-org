@@ -15,8 +15,8 @@ export default function RemindersPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <PageHeader title="Automated Reminders" description="Manage notification and scheduled tasks" />
+      <div className="space-y-8">
+        <PageHeader eyebrow="Automation" title="Automated Reminders" description="Scheduled tasks and notification triggers" />
         <div className="h-64 animate-pulse rounded-xl bg-muted" />
       </div>
     );
@@ -101,8 +101,9 @@ export default function RemindersPage() {
   return (
     <div className="space-y-8">
       <PageHeader
+        eyebrow="Automation"
         title="Automated Reminders"
-        description="Scheduled tasks and email notifications for your organization"
+        description="Scheduled worker tasks and transactional email notifications"
       />
 
       {!isAdmin && (
@@ -111,25 +112,25 @@ export default function RemindersPage() {
         </p>
       )}
 
-      <div>
-        <h2 className="mb-4 text-lg font-semibold">Scheduled Tasks</h2>
+      <div className="space-y-4">
+        <h2 className="font-display text-lg font-semibold">Scheduled Tasks</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {cronJobs.map((job) => {
             const Icon = job.icon;
             return (
-              <Card key={job.title} className="relative">
+              <Card key={job.title}>
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between">
-                    <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10">
-                      <Icon className="size-5 text-primary" />
+                    <div className="flex size-9 items-center justify-center rounded-md bg-primary/10 text-primary">
+                      <Icon className="size-4" />
                     </div>
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
                       <Calendar className="size-3" />
                       {job.schedule}
                     </span>
                   </div>
-                  <CardTitle className="mt-3 text-sm">{job.title}</CardTitle>
-                  <CardDescription className="text-xs">{job.description}</CardDescription>
+                  <CardTitle className="mt-3 text-sm font-semibold">{job.title}</CardTitle>
+                  <CardDescription className="text-xs leading-relaxed">{job.description}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -146,22 +147,22 @@ export default function RemindersPage() {
         </div>
       </div>
 
-      <div>
-        <h2 className="mb-4 text-lg font-semibold">Email Notifications</h2>
+      <div className="space-y-4">
+        <h2 className="font-display text-lg font-semibold">Email Notifications</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {emailNotifications.map((notif) => {
             const Icon = notif.icon;
             return (
               <Card key={notif.title}>
-                <CardHeader className="pb-3">
+                <CardHeader className="pb-4">
                   <div className="flex items-center justify-between">
-                    <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10">
-                      <Icon className="size-5 text-primary" />
+                    <div className="flex size-9 items-center justify-center rounded-md bg-primary/10 text-primary">
+                      <Icon className="size-4" />
                     </div>
-                    <span className="text-xs text-muted-foreground">{notif.type}</span>
+                    <span className="font-mono text-[11px] text-muted-foreground">{notif.type}</span>
                   </div>
-                  <CardTitle className="mt-3 text-sm">{notif.title}</CardTitle>
-                  <CardDescription className="text-xs">{notif.description}</CardDescription>
+                  <CardTitle className="mt-3 text-sm font-semibold">{notif.title}</CardTitle>
+                  <CardDescription className="text-xs leading-relaxed">{notif.description}</CardDescription>
                 </CardHeader>
               </Card>
             );
@@ -171,7 +172,7 @@ export default function RemindersPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Worker Schedule Reference</CardTitle>
+          <CardTitle className="font-display text-lg">Worker Schedule Reference</CardTitle>
           <CardDescription>
             Automated tasks execute daily via the quorum-cron Cloudflare Worker
           </CardDescription>
@@ -180,8 +181,8 @@ export default function RemindersPage() {
           <p>
             Scheduled reconciliation, reminders, and expiry checks run automatically at 06:00 UTC via Cloudflare Cron Triggers, or can be invoked manually with your bearer secret.
           </p>
-          <div className="rounded-lg bg-muted p-4 font-mono text-xs space-y-1">
-            <p># Scheduled daily via quorum-cron (0 6 * * *):</p>
+          <div className="rounded-lg border border-border/80 bg-muted/40 p-4 font-mono text-xs space-y-1">
+            <p className="text-muted-foreground"># Scheduled daily via quorum-cron (0 6 * * *):</p>
             <p><span className="text-success">POST</span> /reconcile</p>
             <p><span className="text-success">POST</span> /payment-reminders</p>
             <p><span className="text-success">POST</span> /membership-expiry</p>

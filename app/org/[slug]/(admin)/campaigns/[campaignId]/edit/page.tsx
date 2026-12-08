@@ -3,6 +3,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PageHeader } from '@/components/shared/page-header';
 import { CampaignFormFields } from '@/components/donations/campaign-form-fields';
 import { useCampaign, useUpdateCampaign } from '@/hooks/use-campaigns';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
@@ -62,12 +63,12 @@ export default function EditCampaignPage() {
   if (!campaign) {
     return (
       <div className="space-y-6">
-        <Link href={`/org/${slug}/campaigns`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-2">
+        <Link href={`/org/${slug}/campaigns`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" />
           Back to campaigns
         </Link>
-        <div className="text-center py-12">
-          <h2 className="text-xl font-bold">Campaign not found</h2>
+        <div className="py-12 text-center">
+          <h2 className="font-display text-xl font-semibold">Campaign not found</h2>
           <p className="mt-2 text-sm text-muted-foreground">This campaign doesn&apos;t exist or was deleted.</p>
         </div>
       </div>
@@ -75,16 +76,17 @@ export default function EditCampaignPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="border-b pb-4">
-        <Link href={`/org/${slug}/campaigns`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-2">
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <Link href={`/org/${slug}/campaigns`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" />
           Back to campaigns
         </Link>
-        <h1 className="text-2xl font-bold tracking-tight">Edit Campaign</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Update your donation campaign.
-        </p>
+        <PageHeader
+          eyebrow="Fundraising"
+          title="Edit Campaign"
+          description="Modify campaign target, deadline, or payout settings."
+        />
       </div>
 
       <div className="max-w-2xl">

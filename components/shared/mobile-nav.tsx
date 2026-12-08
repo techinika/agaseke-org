@@ -39,7 +39,7 @@ export function MobileNav({ navLinks = [] }: MobileNavProps) {
       <div className="flex items-center gap-1 md:hidden">
         <ThemeToggle />
         <button
-          className="flex size-10 items-center justify-center rounded-lg"
+          className="flex size-10 items-center justify-center rounded-lg border border-transparent hover:bg-muted"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-label={open ? 'Close menu' : 'Open menu'}
@@ -51,25 +51,25 @@ export function MobileNav({ navLinks = [] }: MobileNavProps) {
       {open && (
         <div
           id="mobile-nav-menu"
-          className="fixed inset-x-0 top-16 z-40 border-b bg-background px-4 pb-4 pt-2 shadow-sm md:hidden"
+          className="fixed inset-x-0 top-16 z-40 border-b border-border bg-background px-4 pb-5 pt-3 shadow-sm md:hidden"
         >
-          <nav className="flex flex-col gap-1.5">
+          <nav className="flex flex-col gap-1">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
-                className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => setOpen(false)}
               >
                 {link.label}
               </Link>
             ))}
-            <div className="pt-1">
+            <div className="my-1.5 border-t border-border/70 pt-2">
               <ThemeToggle showLabel className="w-full justify-start" />
             </div>
             {user ? (
               <>
-                <div className="mt-1 flex items-center gap-3 border-t border-b py-2.5">
+                <div className="flex items-center gap-3 rounded-lg border border-border/70 bg-muted/30 px-3 py-2.5">
                   <Avatar size="sm">
                     {user.photoURL || profile?.photoURL ? (
                       <AvatarImage
@@ -78,16 +78,20 @@ export function MobileNav({ navLinks = [] }: MobileNavProps) {
                         referrerPolicy="no-referrer"
                       />
                     ) : null}
-                    <AvatarFallback>{(profile?.displayName || user.displayName || user.email || 'U').charAt(0).toUpperCase()}</AvatarFallback>
+                    <AvatarFallback>
+                      {(profile?.displayName || user.displayName || user.email || 'U').charAt(0).toUpperCase()}
+                    </AvatarFallback>
                   </Avatar>
-                  <span className="text-sm font-medium truncate">{profile?.displayName || user.displayName || user.email}</span>
+                  <span className="truncate text-sm font-medium">
+                    {profile?.displayName || user.displayName || user.email}
+                  </span>
                 </div>
                 <Link
                   href="/org"
-                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted"
+                  className="mt-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
                   onClick={() => setOpen(false)}
                 >
-                  <Building2 className="size-4" />
+                  <Building2 className="size-4 text-primary" />
                   Organizations
                 </Link>
                 <button
@@ -95,33 +99,34 @@ export function MobileNav({ navLinks = [] }: MobileNavProps) {
                     setOpen(false);
                     handleLogout();
                   }}
-                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/10"
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-destructive hover:bg-destructive/10"
                 >
                   <LogOut className="size-4" />
                   Log out
                 </button>
               </>
             ) : (
-              <>
-                <Link
-                  href="/auth/login"
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted"
-                  onClick={() => setOpen(false)}
-                >
-                  Log in
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <Link href="/auth/login" onClick={() => setOpen(false)}>
+                  <Button variant="outline" className="w-full">
+                    Log in
+                  </Button>
                 </Link>
-                <Link href="/auth/signup" className="mt-1" onClick={() => setOpen(false)}>
-                  <Button className="w-full">Get started</Button>
+                <Link href="/auth/signup" onClick={() => setOpen(false)}>
+                  <Button className="w-full">Start free</Button>
                 </Link>
-              </>
+              </div>
             )}
           </nav>
         </div>
       )}
 
-      {/* Mobile sticky bottom nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-50 border-t bg-background/95 backdrop-blur-md md:hidden" aria-label="Mobile navigation">
-        <div className="flex items-center justify-around py-2">
+      {/* Compact mobile sticky bottom nav (<10% height) */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-background/95 backdrop-blur-md md:hidden"
+        aria-label="Mobile navigation"
+      >
+        <div className="flex h-14 items-center justify-around">
           <Link
             href="/"
             className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"

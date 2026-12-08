@@ -14,9 +14,9 @@ export function OrgCheckoutLayout({ org, slug, children }: OrgCheckoutLayoutProp
   if (!org) return <>{children}</>;
   return (
     <BrandColorWrapper org={org}>
-      <div className="min-h-screen bg-gradient-to-b from-background via-background to-primary/[0.02]">
+      <div className="flex min-h-screen flex-col bg-background">
         <PublicOrgHeader org={org} slug={slug} />
-        {children}
+        <div className="flex-1">{children}</div>
         <PublicOrgFooter />
       </div>
     </BrandColorWrapper>

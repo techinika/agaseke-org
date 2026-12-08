@@ -69,16 +69,18 @@ export function DonationTable({ donations, isLoading }: DonationTableProps) {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-4">
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 divide-y overflow-hidden rounded-lg border border-border/80 bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {([
-          { label: 'Total', value: totals.total },
-          { label: 'One-time', value: totals.oneTime },
-          { label: 'Recurring', value: totals.monthly + totals.annual },
+          { label: 'Total Collected', value: totals.total },
+          { label: 'One-time Gifts', value: totals.oneTime },
+          { label: 'Recurring Pledges', value: totals.monthly + totals.annual },
         ] as const).map((stat) => (
-          <div key={stat.label} className="rounded-lg border bg-card p-4">
-            <p className="text-sm text-muted-foreground">{stat.label}</p>
-            <p className="mt-1 text-xl font-bold tabular-nums">
+          <div key={stat.label} className="p-4">
+            <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+              {stat.label}
+            </p>
+            <p className="mt-1 font-mono text-xl font-bold tabular-nums">
               {stat.value.toLocaleString()} {CURRENCY}
             </p>
           </div>
@@ -101,7 +103,7 @@ export function DonationTable({ donations, isLoading }: DonationTableProps) {
         </Button>
       </div>
 
-      <div className="rounded-lg border">
+      <div className="overflow-hidden rounded-lg border border-border/80 bg-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -125,7 +127,7 @@ export function DonationTable({ donations, isLoading }: DonationTableProps) {
                   </div>
                 </TableCell>
                 <TableCell className="text-sm">{donation.campaignName || 'General fund'}</TableCell>
-                <TableCell className="font-medium tabular-nums">
+                <TableCell className="font-mono font-medium tabular-nums">
                   {donation.amount.toLocaleString()} {CURRENCY}
                 </TableCell>
                 <TableCell className="text-sm text-muted-foreground">
@@ -136,10 +138,10 @@ export function DonationTable({ donations, isLoading }: DonationTableProps) {
                     variant={donation.status === 'active' ? 'default' : 'outline'}
                     className={
                       donation.status === 'active'
-                        ? 'bg-success text-success-foreground'
+                        ? 'bg-success text-success-foreground capitalize'
                         : donation.status === 'cancelled'
-                          ? 'bg-destructive/10 text-destructive'
-                          : undefined
+                          ? 'bg-destructive/10 text-destructive capitalize'
+                          : 'capitalize'
                     }
                   >
                     {donation.status}
@@ -153,7 +155,7 @@ export function DonationTable({ donations, isLoading }: DonationTableProps) {
           </TableBody>
         </Table>
       </div>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-xs text-muted-foreground tabular-nums">
         Showing {filtered.length} of {donations.length} donations
       </p>
     </div>

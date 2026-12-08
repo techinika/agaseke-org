@@ -28,8 +28,9 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/shared/page-header";
+import { EmptyState } from "@/components/shared/empty-state";
 import { useAuthStore } from "@/store/auth-store";
-import { useUserOrganizations, type OrgWithRole } from "@/hooks/use-user-organizations";
+import { useUserOrganizations } from "@/hooks/use-user-organizations";
 import {
   usePendingInvitations,
   useAcceptInvitation,
@@ -78,217 +79,213 @@ export default function MyOrganizationsPage() {
 
   if (authLoading || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center bg-background">
         <Loader2 className="size-8 animate-spin text-muted-foreground" />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between w-full">
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-border/80 bg-background">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <Link href="/" className="font-display text-xl font-bold tracking-tight">
+            Quorum<span className="text-primary">.</span>
+          </Link>
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle />
+            <Link href="/org/create">
+              <Button size="sm">
+                <Plus className="size-4" />
+                New organization
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
         <PageHeader
+          eyebrow="Workspace"
           title="My Organizations"
           description={
             profile?.displayName
-              ? `Welcome, ${profile.displayName}`
-              : "Manage your organizations"
+              ? `Signed in as ${profile.displayName}`
+              : "Select an organization portal or launch a new one"
           }
         />
-        <div className="flex items-center gap-2 shrink-0">
-          <ThemeToggle />
-          <Link href="/org/create">
-            <Button className="gap-2">
-              <Plus className="size-4" />
-              New organization
-            </Button>
-          </Link>
-        </div>
-      </div>
 
-      {invitationsLoading ? (
-        <div className="mt-8 space-y-4">
-          <Skeleton className="h-6 w-48" />
-          <Skeleton className="h-24 w-full" />
-        </div>
-      ) : invitations && invitations.length > 0 ? (
-        <div className="mt-8">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Mail className="size-5" />
-            Pending Invitations
-          </h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {invitations.map((inv) => {
-              const roleMeta = ADMIN_ROLES.find((r) => r.value === inv.role);
-              return (
-                <Card key={inv.id}>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Building2 className="size-4 text-muted-foreground" />
-                      {inv.orgName}
-                    </CardTitle>
-                    <CardDescription className="flex items-center gap-1.5">
-                      <UserCog className="size-3.5" />
-                      {roleMeta?.label ?? inv.role}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-3">
-                    <p className="text-sm text-muted-foreground">
-                      You&apos;ve been invited to join as an administrator.
-                    </p>
-                  </CardContent>
-                  <CardFooter className="flex gap-2 border-t pt-3">
-                    <Button
-                      size="sm"
-                      className="flex-1 gap-1.5"
-                      onClick={() => handleAccept(inv)}
-                      disabled={acceptInvitation.isPending}
-                    >
-                      <Check className="size-3.5" />
-                      Accept
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 gap-1.5"
-                      onClick={() => handleReject(inv)}
-                      disabled={rejectInvitation.isPending}
-                    >
-                      <X className="size-3.5" />
-                      Reject
-                    </Button>
-                  </CardFooter>
-                </Card>
-              );
-            })}
+        {invitationsLoading ? (
+          <div className="mt-8 space-y-4">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-24 w-full" />
           </div>
-        </div>
-      ) : null}
+        ) : invitations && invitations.length > 0 ? (
+          <section className="mt-8">
+            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+              <Mail className="size-4 text-primary" />
+              Pending Invitations
+            </h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {invitations.map((inv) => {
+                const roleMeta = ADMIN_ROLES.find((r) => r.value === inv.role);
+                return (
+                  <Card key={inv.id}>
+                    <CardHeader className="pb-3">
+                      <CardTitle className="flex items-center gap-2 text-base">
+                        <Building2 className="size-4 text-primary" />
+                        {inv.orgName}
+                      </CardTitle>
+                      <CardDescription className="flex items-center gap-1.5">
+                        <UserCog className="size-3.5" />
+                        {roleMeta?.label ?? inv.role}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="pb-3">
+                      <p className="text-sm text-muted-foreground">
+                        You&apos;ve been invited to join as an administrator.
+                      </p>
+                    </CardContent>
+                    <CardFooter className="flex gap-2">
+                      <Button
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => handleAccept(inv)}
+                        disabled={acceptInvitation.isPending}
+                      >
+                        <Check className="size-3.5" />
+                        Accept
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => handleReject(inv)}
+                        disabled={rejectInvitation.isPending}
+                      >
+                        <X className="size-3.5" />
+                        Reject
+                      </Button>
+                    </CardFooter>
+                  </Card>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
 
-      <div
-        className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
-        style={{
-          gridTemplateColumns:
-            "repeat(auto-fill, minmax(min(100%, 280px), 1fr))",
-        }}
-      >
-        {orgsLoading ? (
-          Array.from({ length: 3 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="flex-row items-center gap-4 space-y-0">
-                <Skeleton className="size-12 rounded-full" />
-                <div className="space-y-1.5">
-                  <Skeleton className="h-5 w-32" />
-                  <Skeleton className="h-4 w-20" />
-                </div>
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="mt-2 h-4 w-3/4" />
-              </CardContent>
-              <CardFooter>
-                <Skeleton className="h-10 w-full" />
-              </CardFooter>
-            </Card>
-          ))
-        ) : organizations && organizations.length > 0 ? (
-          organizations.map((org) => (
-            <Card key={org.id} className="flex flex-col">
-              <CardHeader className="flex-row items-center gap-3 space-y-0 pb-4">
-                <Avatar size="lg">
-                  {org.logoURL ? (
-                    <AvatarImage src={org.logoURL} alt={org.name} referrerPolicy="no-referrer" />
-                  ) : null}
-                  <AvatarFallback className="text-lg font-bold">
-                    {org.name.charAt(0).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="min-w-0 flex-1">
-                  <CardTitle className="truncate text-lg">{org.name}</CardTitle>
-                  <CardDescription className="flex items-center gap-1.5 mt-0.5 text-xs capitalize">
-                    <span className={org.userRole === 'admin' ? 'font-medium text-primary' : 'text-foreground'}>
-                      {org.userRole === 'admin' ? 'Admin' : 'Member'}
+        <div
+          className="mt-8 grid gap-5"
+          style={{
+            gridTemplateColumns:
+              "repeat(auto-fill, minmax(min(100%, 300px), 1fr))",
+          }}
+        >
+          {orgsLoading ? (
+            Array.from({ length: 3 }).map((_, i) => (
+              <Card key={i}>
+                <CardHeader className="flex-row items-center gap-4 space-y-0">
+                  <Skeleton className="size-12 rounded-xl" />
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-5 w-32" />
+                    <Skeleton className="h-4 w-20" />
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="mt-2 h-4 w-3/4" />
+                </CardContent>
+                <CardFooter>
+                  <Skeleton className="h-10 w-full" />
+                </CardFooter>
+              </Card>
+            ))
+          ) : organizations && organizations.length > 0 ? (
+            organizations.map((org) => (
+              <Card key={org.id} className="flex flex-col transition-colors hover:border-foreground/20">
+                <CardHeader className="flex-row items-center gap-3.5 space-y-0">
+                  <Avatar size="lg" className="rounded-xl">
+                    {org.logoURL ? (
+                      <AvatarImage src={org.logoURL} alt={org.name} referrerPolicy="no-referrer" />
+                    ) : null}
+                    <AvatarFallback className="rounded-xl text-base font-semibold">
+                      {org.name.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <CardTitle className="truncate text-base">{org.name}</CardTitle>
+                    <CardDescription className="mt-0.5 flex items-center gap-1.5 text-xs capitalize">
+                      <span className={org.userRole === 'admin' ? 'font-medium text-primary' : 'text-foreground'}>
+                        {org.userRole === 'admin' ? 'Admin' : 'Member'}
+                      </span>
+                      <span aria-hidden="true">&middot;</span>
+                      <span>{org.status}</span>
+                    </CardDescription>
+                  </div>
+                </CardHeader>
+                <CardContent className="flex-1 space-y-3 pt-0">
+                  <p className="line-clamp-2 text-sm text-muted-foreground">
+                    {stripHtml(org.description)}
+                  </p>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+                    {org.country && (
+                      <span className="inline-flex items-center gap-1">
+                        <Globe className="size-3" />
+                        {org.country}
+                      </span>
+                    )}
+                    {org.category && (
+                      <span className="inline-flex items-center gap-1">
+                        <Tag className="size-3" />
+                        {org.category}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 font-mono">
+                      /{org.slug}
                     </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{org.status}</span>
-                  </CardDescription>
-                </div>
-              </CardHeader>
-              <CardContent className="flex-1 space-y-3 pt-0">
-                <p className="line-clamp-2 text-sm text-muted-foreground">
-                  {stripHtml(org.description)}
-                </p>
-                <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                  {org.country && (
-                    <span className="inline-flex items-center gap-1">
-                      <Globe className="size-3" />
-                      {org.country}
-                    </span>
-                  )}
-                  {org.category && (
-                    <span className="inline-flex items-center gap-1">
-                      <Tag className="size-3" />
-                      {org.category}
-                    </span>
-                  )}
-                  <span className="inline-flex items-center gap-1">
-                    <Building2 className="size-3" />
-                    {org.slug}
-                  </span>
-                </div>
-              </CardContent>
-              <CardFooter className="flex gap-2 border-t pt-4">
-                <Link
-                  href={`/org/${org.slug}`}
-                  target="_blank"
-                  className={org.userRole === 'admin' ? 'flex-1' : 'w-full'}
-                >
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full gap-1.5"
+                  </div>
+                </CardContent>
+                <CardFooter className="flex gap-2">
+                  <Link
+                    href={`/org/${org.slug}`}
+                    target="_blank"
+                    className={org.userRole === 'admin' ? 'flex-1' : 'w-full'}
                   >
-                    <ExternalLink className="size-3.5" />
-                    View page
-                  </Button>
-                </Link>
-                {org.userRole === 'admin' && (
-                  <Link href={`/org/${org.slug}/dashboard`} className="flex-1">
-                    <Button size="sm" className="w-full gap-1.5">
-                      <LayoutDashboard className="size-3.5" />
-                      Dashboard
+                    <Button variant="outline" size="sm" className="w-full">
+                      <ExternalLink className="size-3.5" />
+                      View page
                     </Button>
                   </Link>
-                )}
-              </CardFooter>
-            </Card>
-          ))
-        ) : (
-          <div className="col-span-full">
-            <Card className="py-16">
-              <CardContent className="flex flex-col items-center gap-4 text-center">
-                <div className="flex size-16 items-center justify-center rounded-full bg-muted">
-                  <Building2 className="size-8 text-muted-foreground" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold">
-                    No organizations yet
-                  </h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Create your first organization to get started.
-                  </p>
-                </div>
-                <Link href="/org/create">
-                  <Button className="gap-2">
-                    <Plus className="size-4" />
-                    Create organization
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-      </div>
+                  {org.userRole === 'admin' && (
+                    <Link href={`/org/${org.slug}/dashboard`} className="flex-1">
+                      <Button size="sm" className="w-full">
+                        <LayoutDashboard className="size-3.5" />
+                        Dashboard
+                      </Button>
+                    </Link>
+                  )}
+                </CardFooter>
+              </Card>
+            ))
+          ) : (
+            <div className="col-span-full">
+              <EmptyState
+                icon={Building2}
+                title="No organizations yet"
+                description="Create your first organization to start managing memberships and donations."
+                action={
+                  <Link href="/org/create">
+                    <Button>
+                      <Plus className="size-4" />
+                      Create organization
+                    </Button>
+                  </Link>
+                }
+              />
+            </div>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

@@ -90,14 +90,14 @@ export function SubscriptionReturnClient({ slug, orderId }: SubscriptionReturnCl
   }, [orderId, finalized]);
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-12">
+    <div className="mx-auto max-w-lg px-4 py-14">
       {status === 'checking' && (
         <Card className="text-center">
           <CardHeader>
-            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-muted">
-              <Loader2 className="size-8 animate-spin text-muted-foreground" />
+            <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-xl border border-border/70 bg-muted/40">
+              <Loader2 className="size-6 animate-spin text-muted-foreground" />
             </div>
-            <CardTitle className="text-xl">Verifying payment</CardTitle>
+            <CardTitle className="font-display text-2xl">Verifying payment</CardTitle>
             <CardDescription>Please wait while we confirm your subscription payment...</CardDescription>
           </CardHeader>
         </Card>
@@ -106,15 +106,15 @@ export function SubscriptionReturnClient({ slug, orderId }: SubscriptionReturnCl
       {status === 'success' && (
         <Card className="text-center">
           <CardHeader>
-            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-success/10">
-              <CheckCircle2 className="size-8 text-success" />
+            <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-xl border border-success/30 bg-success/10">
+              <CheckCircle2 className="size-6 text-success" />
             </div>
-            <CardTitle className="text-xl">Subscription payment successful!</CardTitle>
-            <CardDescription>Your plan has been updated.</CardDescription>
+            <CardTitle className="font-display text-2xl">Subscription updated</CardTitle>
+            <CardDescription>Your plan is now active.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Thank you for subscribing. Your new plan is now active.
+              Thank you for subscribing. Your updated capacity and reduced fee rate are active immediately.
             </p>
             <Button onClick={() => router.push(`/org/${slug}/subscription`)}>
               Back to subscription
@@ -126,15 +126,15 @@ export function SubscriptionReturnClient({ slug, orderId }: SubscriptionReturnCl
       {status === 'processing' && (
         <Card className="text-center">
           <CardHeader>
-            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-muted">
-              <Clock className="size-8 text-muted-foreground" />
+            <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-xl border border-border/70 bg-muted/40">
+              <Clock className="size-6 text-muted-foreground" />
             </div>
-            <CardTitle className="text-xl">Payment processing</CardTitle>
+            <CardTitle className="font-display text-2xl">Payment processing</CardTitle>
             <CardDescription>
-              Your payment is being processed. This usually takes a few minutes.
+              Your payment is being confirmed. This usually takes a moment.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent>
             <Button onClick={() => router.push(`/org/${slug}/subscription`)}>
               Back to subscription
             </Button>
@@ -145,17 +145,17 @@ export function SubscriptionReturnClient({ slug, orderId }: SubscriptionReturnCl
       {status === 'failed' && (
         <Card className="text-center">
           <CardHeader>
-            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-destructive/10">
-              <XCircle className="size-8 text-destructive" />
+            <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-xl border border-destructive/30 bg-destructive/10">
+              <XCircle className="size-6 text-destructive" />
             </div>
-            <CardTitle className="text-xl">Payment failed</CardTitle>
+            <CardTitle className="font-display text-2xl">Payment failed</CardTitle>
             <CardDescription>{errorMessage || 'Something went wrong with your payment.'}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">Please try again or use a different payment method.</p>
-            <div className="flex gap-3 justify-center">
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">Please try again or use a different card.</p>
+            <div className="flex justify-center gap-3">
               <Button variant="outline" onClick={() => router.push(`/org/${slug}/subscription`)}>
-                <ArrowLeft className="mr-2 size-4" />
+                <ArrowLeft className="size-4" />
                 Try again
               </Button>
               <Button onClick={() => router.push(`/org/${slug}/dashboard`)}>

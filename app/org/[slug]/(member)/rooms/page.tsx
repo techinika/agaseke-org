@@ -105,15 +105,15 @@ export default function RoomsPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col">
+    <div className="flex h-[calc(100vh-8rem)] flex-col gap-5">
       <PageHeader
+        eyebrow="Community"
         title="Chat Rooms"
-        description="Communicate with your members"
-        className="px-1 pb-4"
+        description="End-to-end encrypted spaces for members and leadership"
       />
 
-      <div className="flex flex-1 overflow-hidden rounded-xl border">
-        <div className={`w-full shrink-0 border-r bg-muted/30 sm:w-64 ${showMobileList ? 'block' : 'hidden sm:block'}`}>
+      <div className="flex flex-1 overflow-hidden rounded-xl border border-border/80 bg-card">
+        <div className={`w-full shrink-0 border-r border-border/80 bg-muted/20 sm:w-64 ${showMobileList ? 'block' : 'hidden sm:block'}`}>
           {!showMobileList && selectedRoom && (
             <button
               onClick={() => setShowMobileList(true)}
@@ -137,10 +137,10 @@ export default function RoomsPage() {
 
         <div className={`flex flex-1 flex-col ${showMobileList ? 'hidden sm:block' : 'block'}`}>
           {selectedRoom && (
-            <div className="flex items-center justify-between border-b px-3 py-1.5">
+            <div className="flex items-center justify-between border-b border-border/80 px-3 py-2">
               <button
                 onClick={() => { setSelectedRoom(null); setShowMobileList(true); }}
-                className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                 title="All rooms"
               >
                 <ArrowLeft className="size-3.5" />
@@ -173,7 +173,7 @@ export default function RoomsPage() {
               )}
             </div>
           )}
-          <div className="flex-1">
+          <div className="flex-1 overflow-hidden">
             <ChatView
               room={selectedRoom}
               messages={messages}

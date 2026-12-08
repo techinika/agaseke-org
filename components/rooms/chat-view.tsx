@@ -138,7 +138,7 @@ export function ChatView({
 
   if (!room) {
     return (
-      <div className="flex h-full items-center justify-center">
+      <div className="flex h-full items-center justify-center p-6">
         <EmptyState
           icon={Hash}
           title="Select a room"
@@ -152,13 +152,13 @@ export function ChatView({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-3 border-b px-4 py-3">
-        <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
-          <Icon className="size-4 text-primary" />
+      <div className="flex items-center gap-3 border-b border-border/80 px-4 py-3">
+        <div className="flex size-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+          <Icon className="size-4" />
         </div>
-        <div className="flex-1">
-          <h2 className="text-sm font-semibold">{room.name}</h2>
-          <p className="text-[11px] text-muted-foreground">
+        <div className="flex-1 min-w-0">
+          <h2 className="text-sm font-semibold truncate">{room.name}</h2>
+          <p className="truncate text-[11px] text-muted-foreground">
             {roomTypeLabels[room.type]}
             {room.description && ` · ${room.description}`}
           </p>
@@ -170,10 +170,10 @@ export function ChatView({
           <div className="space-y-4">
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="flex gap-3">
-                <Skeleton className="size-6 shrink-0 rounded-full" />
+                <Skeleton className="size-6 shrink-0 rounded-md" />
                 <div className="space-y-2">
                   <Skeleton className="h-3 w-24" />
-                  <Skeleton className="h-16 w-64 rounded-2xl" />
+                  <Skeleton className="h-14 w-64 rounded-lg" />
                 </div>
               </div>
             ))}
@@ -195,9 +195,9 @@ export function ChatView({
         )}
       </div>
 
-      <form onSubmit={handleSend} className="border-t p-3">
+      <form onSubmit={handleSend} className="border-t border-border/80 p-3">
         {pendingImage && (
-          <div className="mb-2 flex items-center gap-2 rounded-lg bg-muted p-2">
+          <div className="mb-2 flex items-center gap-2 rounded-md border bg-muted/40 p-2">
             <img
               src={pendingImage.preview}
               alt="Upload preview"

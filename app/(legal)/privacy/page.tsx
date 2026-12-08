@@ -12,20 +12,25 @@ export default function PrivacyPage() {
   logger.info('page:privacy', 'Rendering Privacy Policy page');
   return (
     <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8 sm:py-16">
-          <div className="mb-8">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-primary"
-            >
-              <ArrowLeft className="size-4" />
-              Back to home
-            </Link>
-          </div>
+      <div className="mb-8">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" />
+          Back to home
+        </Link>
+      </div>
 
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Privacy Policy</h1>
-          <p className="mt-3 text-sm text-muted-foreground">Last updated: June 2025</p>
+      <div className="border-b border-border/80 pb-6">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">Legal</p>
+        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+          Privacy Policy
+        </h1>
+        <p className="mt-2 font-mono text-xs text-muted-foreground">Last updated: June 2025</p>
+      </div>
 
-          <div className="mt-10 space-y-8 text-sm leading-relaxed text-foreground/80">
+      <div className="mt-10 space-y-8 text-sm leading-relaxed text-foreground/85">
             <section>
               <h2 className="mb-3 text-lg font-semibold text-foreground">1. Information We Collect</h2>
               <p>

@@ -8,9 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/shared/empty-state';
-import { OrgMember } from '@/types/membership';
-import { Tier } from '@/types/membership';
-import { Membership } from '@/types/membership';
+import { OrgMember, Tier, Membership } from '@/types/membership';
 import { format } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -26,13 +24,11 @@ export function MemberTable({ members, tiers, memberships, isLoading }: MemberTa
   const [tierFilter, setTierFilter] = useState('all');
 
   const tierMap = useMemo(() => {
-    const map = new Map(tiers.map((t) => [t.id, t]));
-    return map;
+    return new Map(tiers.map((t) => [t.id, t]));
   }, [tiers]);
 
   const membershipMap = useMemo(() => {
-    const map = new Map(memberships.map((m) => [m.userId, m]));
-    return map;
+    return new Map(memberships.map((m) => [m.userId, m]));
   }, [memberships]);
 
   const filtered = useMemo(() => {
@@ -64,7 +60,7 @@ export function MemberTable({ members, tiers, memberships, isLoading }: MemberTa
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -91,7 +87,7 @@ export function MemberTable({ members, tiers, memberships, isLoading }: MemberTa
         </Select>
       </div>
 
-      <div className="rounded-lg border">
+      <div className="overflow-hidden rounded-lg border border-border/80 bg-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -108,13 +104,15 @@ export function MemberTable({ members, tiers, memberships, isLoading }: MemberTa
               const tier = tierMap.get(member.tierId);
               return (
                 <TableRow key={member.userId}>
-                  <TableCell className="flex items-center gap-3">
-                    <Avatar className="size-8">
-                      <AvatarFallback className="text-xs">
-                        {member.displayName.charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="font-medium">{member.displayName}</span>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <Avatar className="size-8 rounded-md">
+                        <AvatarFallback className="rounded-md bg-primary/10 text-xs font-semibold text-primary">
+                          {member.displayName.charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="font-medium">{member.displayName}</span>
+                    </div>
                   </TableCell>
                   <TableCell>
                     <Badge variant="secondary">{tier?.name || 'Unknown'}</Badge>
@@ -124,8 +122,8 @@ export function MemberTable({ members, tiers, memberships, isLoading }: MemberTa
                       variant={membership?.status === 'active' ? 'default' : 'outline'}
                       className={
                         membership?.status === 'active'
-                          ? 'bg-success text-success-foreground'
-                          : undefined
+                          ? 'bg-success text-success-foreground capitalize'
+                          : 'capitalize'
                       }
                     >
                       {membership?.status || 'Unknown'}
@@ -145,7 +143,7 @@ export function MemberTable({ members, tiers, memberships, isLoading }: MemberTa
           </TableBody>
         </Table>
       </div>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-xs text-muted-foreground tabular-nums">
         Showing {filtered.length} of {members.length} members
       </p>
     </div>

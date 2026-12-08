@@ -59,12 +59,13 @@ export default function MembersPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
+        eyebrow="Community"
         title="Members"
-        description="Manage members and membership tiers"
+        description="Manage member roster, status, and subscription tiers"
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => router.push(`/org/${slug}/members/add`)}>
               <Plus className="mr-2 size-4" />
               Add member
@@ -102,7 +103,7 @@ export default function MembersPage() {
           {tiersLoading ? (
             <div className="space-y-3">
               {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="h-24 animate-pulse rounded-lg bg-muted" />
+                <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />
               ))}
             </div>
           ) : tiers && tiers.length > 0 ? (

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
+import { AuthSplitShell } from '@/components/shared/auth-split-shell';
 import { resetPassword } from '@/lib/firebase/auth';
 import { toast } from 'sonner';
 
@@ -30,77 +31,64 @@ export default function ForgotPasswordPage() {
 
   if (sent) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-background via-background to-primary/[0.02] px-4 py-12">
-        <div className="w-full max-w-sm text-center">
-          <div className="mx-auto mb-6 flex size-14 items-center justify-center rounded-full bg-success/10">
-            <CheckCircle2 className="size-7 text-success" />
-          </div>
-          <h1 className="mb-2 text-2xl font-bold tracking-tight">Check your email</h1>
-          <p className="mb-6 text-muted-foreground">
-            We sent a password reset link to <strong className="text-foreground">{email}</strong>
-          </p>
-          <Card className="border shadow-sm">
-            <CardContent className="p-6">
-              <p className="mb-4 text-sm text-muted-foreground">
-                If you don&apos;t see it, check your spam folder. The link expires in 1 hour.
-              </p>
-              <Link href="/auth/login">
-                <Button variant="outline" className="w-full h-11">
-                  <ArrowLeft className="mr-2 size-4" />
-                  Back to login
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+      <AuthSplitShell
+        title="Check your email"
+        subtitle={`We sent a password reset link to ${email}`}
+      >
+        <Card>
+          <CardContent className="space-y-5 p-6 text-center">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-xl border border-success/30 bg-success/10">
+              <CheckCircle2 className="size-6 text-success" />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              If you don&apos;t see it, check your spam folder. The link expires in 1 hour.
+            </p>
+            <Link href="/auth/login" className="block">
+              <Button variant="outline" size="lg" className="w-full">
+                <ArrowLeft className="size-4" />
+                Back to login
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </AuthSplitShell>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-background via-background to-primary/[0.02] px-4 py-12">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <Link href="/" className="mx-auto mb-6 block">
-            <span className="text-2xl font-bold tracking-tight"><span className="text-primary">Q</span>uorum.</span>
-          </Link>
-          <h1 className="text-2xl font-bold tracking-tight">Forgot password?</h1>
-          <p className="mt-1.5 text-muted-foreground">Enter your email and we&apos;ll send you a reset link</p>
-        </div>
-
-        <Card className="border shadow-sm">
-          <CardContent className="p-6">
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoComplete="email"
-                  className="h-11"
-                />
-              </div>
-              <Button type="submit" className="w-full h-11 text-base font-medium shadow-sm" disabled={isLoading}>
-                {isLoading ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                Send reset link
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-
-        <div className="mt-6 text-center">
-          <Link href="/auth/login">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="mr-2 size-4" />
-              Back to login
+    <AuthSplitShell
+      title="Reset password"
+      subtitle="Enter your email address and we'll send you a reset link"
+      footer={
+        <Link href="/auth/login" className="inline-flex items-center gap-1.5 font-medium text-foreground hover:text-primary">
+          <ArrowLeft className="size-4" />
+          Back to login
+        </Link>
+      }
+    >
+      <Card>
+        <CardContent className="p-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email address</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="you@organization.org"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+                className="h-11"
+              />
+            </div>
+            <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+              {isLoading ? <Loader2 className="size-4 animate-spin" /> : null}
+              Send reset link
             </Button>
-          </Link>
-        </div>
-      </div>
-    </div>
+          </form>
+        </CardContent>
+      </Card>
+    </AuthSplitShell>
   );
 }

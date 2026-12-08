@@ -42,10 +42,11 @@ export default function CampaignsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
+        eyebrow="Fundraising"
         title="Campaigns"
-        description="Create and manage donation campaigns"
+        description="Create and manage structured fundraising appeals"
         action={
           <Link href={`/org/${slug}/campaigns/new`}>
             <Button>

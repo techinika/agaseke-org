@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import PublicOrgHeader from '@/components/shared/public-org-header';
 import PublicOrgFooter from '@/components/shared/public-org-footer';
+import { EmptyState } from '@/components/shared/empty-state';
 import { RoomList } from '@/components/rooms/room-list';
 import { ChatView } from '@/components/rooms/chat-view';
 import { useRooms, useRoomMessages, useSendMessage } from '@/hooks/use-rooms';
@@ -64,7 +65,7 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
 
   if (orgLoading || membershipLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-background via-background to-primary/[0.02]">
+      <div className="min-h-screen bg-background">
         <div className="mx-auto max-w-6xl px-4 py-12">
           <Skeleton className="h-96 rounded-xl" />
         </div>
@@ -78,15 +79,20 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-background via-background to-primary/[0.02]">
+      <div className="flex min-h-screen flex-col bg-background">
         <PublicOrgHeader org={org} slug={slug} />
-        <div className="mx-auto flex max-w-lg flex-col items-center justify-center px-4 py-24 text-center">
-          <MessageSquare className="mb-6 size-16 text-muted-foreground/50" />
-          <h1 className="text-2xl font-bold">Sign in required</h1>
-          <p className="mt-2 text-muted-foreground">Please sign in to access chat rooms.</p>
-          <Button className="mt-6" onClick={() => router.push(`/auth/login?redirect=/org/${slug}/chat`)}>
-            Sign in
-          </Button>
+        <div className="mx-auto flex w-full max-w-lg flex-1 items-center px-4 py-16">
+          <EmptyState
+            className="w-full"
+            icon={MessageSquare}
+            title="Sign in required"
+            description="Sign in to join member discussions inside encrypted rooms."
+            action={
+              <Button onClick={() => router.push(`/auth/login?redirect=/org/${slug}/chat`)}>
+                Sign in
+              </Button>
+            }
+          />
         </div>
         <PublicOrgFooter />
       </div>
@@ -95,17 +101,20 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
 
   if (!isMember) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-background via-background to-primary/[0.02]">
+      <div className="flex min-h-screen flex-col bg-background">
         <PublicOrgHeader org={org} slug={slug} />
-        <div className="mx-auto flex max-w-lg flex-col items-center justify-center px-4 py-24 text-center">
-          <MessageSquare className="mb-6 size-16 text-muted-foreground/50" />
-          <h1 className="text-2xl font-bold">Members only</h1>
-          <p className="mt-2 text-muted-foreground">
-            You need to be a member of {org.name} to access chat rooms.
-          </p>
-          <Button className="mt-6" onClick={() => router.push(`/org/${slug}/join`)}>
-            Join {org.name}
-          </Button>
+        <div className="mx-auto flex w-full max-w-lg flex-1 items-center px-4 py-16">
+          <EmptyState
+            className="w-full"
+            icon={MessageSquare}
+            title="Members only"
+            description={`You need an active membership with ${org.name} to enter community rooms.`}
+            action={
+              <Button onClick={() => router.push(`/org/${slug}/join`)}>
+                Join {org.name}
+              </Button>
+            }
+          />
         </div>
         <PublicOrgFooter />
       </div>
@@ -114,9 +123,9 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
 
   return (
     <BrandColorWrapper org={org}>
-      <div className="min-h-screen bg-gradient-to-b from-background via-background to-primary/[0.02]">
+      <div className="flex min-h-screen flex-col bg-background">
         <PublicOrgHeader org={org} slug={slug} />
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {!showMobileList && selectedRoom && (
             <button
               onClick={() => setShowMobileList(true)}
@@ -126,8 +135,8 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
               All rooms
             </button>
           )}
-          <div className="flex h-[calc(100vh-12rem)] overflow-hidden rounded-xl border">
-            <div className={`w-full shrink-0 border-r bg-muted/30 sm:w-64 ${showMobileList ? 'block' : 'hidden sm:block'}`}>
+          <div className="flex h-[calc(100vh-12rem)] overflow-hidden rounded-xl border border-border/80 bg-card">
+            <div className={`w-full shrink-0 border-r border-border/80 bg-muted/20 sm:w-68 ${showMobileList ? 'block' : 'hidden sm:block'}`}>
               <RoomList
                 rooms={rooms ?? []}
                 selectedRoomId={selectedRoom?.id ?? null}

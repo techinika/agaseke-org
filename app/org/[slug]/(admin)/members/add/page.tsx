@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { PageHeader } from '@/components/shared/page-header';
 import { useTiers } from '@/hooks/use-tiers';
 import { useCreateMembership } from '@/hooks/use-memberships';
 import { useCreateOrgMember } from '@/hooks/use-members';
@@ -42,7 +43,6 @@ export default function AddMemberPage() {
   const [loading, setLoading] = useState(false);
 
   const plan: SubscriptionPlan = org?.subscriptionPlan || 'starter';
-  const selectedTier = tiers?.find((t) => t.id === selectedTierId);
   const amountNum = parseFloat(amount) || 0;
   const fees = isPaid && amountNum > 0 ? calculateFee(amountNum, 'org', plan) : null;
 
@@ -65,7 +65,6 @@ export default function AddMemberPage() {
       const now = Timestamp.now();
       const userId = `manual_${Date.now()}`;
 
-      // Create membership record
       await createMembership.mutateAsync({
         orgId,
         userId,
@@ -79,7 +78,6 @@ export default function AddMemberPage() {
         createdAt: now,
       });
 
-      // Create org member record
       await createOrgMember.mutateAsync({
         userId,
         membershipId,
@@ -90,7 +88,6 @@ export default function AddMemberPage() {
         photoURL: null,
       });
 
-      // Create transaction if paid
       if (isPaid && amountNum > 0) {
         const depositId = generateId();
         await createTransaction.mutateAsync({
@@ -135,8 +132,8 @@ export default function AddMemberPage() {
           Back to members
         </Button>
         <Card>
-          <CardContent className="pt-6 text-center">
-            <p className="text-muted-foreground mb-4">No active tiers available. Create a tier first.</p>
+          <CardContent className="p-8 text-center">
+            <p className="mb-4 text-sm text-muted-foreground">No active tiers available. Create a tier first.</p>
             <Button onClick={() => router.push(`/org/${slug}/members/tiers/new`)}>
               Create a tier
             </Button>
@@ -147,124 +144,130 @@ export default function AddMemberPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-8">
+      <div className="space-y-3">
         <Button
           variant="ghost"
           size="sm"
           onClick={() => router.push(`/org/${slug}/members`)}
-          className="mb-2 -ml-2"
+          className="-ml-2"
         >
           <ArrowLeft className="mr-2 size-4" />
           Back to members
         </Button>
-        <h1 className="text-2xl font-bold">Add member manually</h1>
-        <p className="text-muted-foreground">Register a member without requiring online payment</p>
+        <PageHeader
+          eyebrow="Members"
+          title="Add Member Manually"
+          description="Register a member directly without requiring online card checkout"
+        />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Member Details</CardTitle>
-          <CardDescription>Enter the member&apos;s information</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="displayName">Full name *</Label>
-                <Input
-                  id="displayName"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Jane Smith"
-                  required
-                />
+      <div className="max-w-2xl">
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-display text-lg">Member Details</CardTitle>
+            <CardDescription>Enter identity and tier assignment</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="displayName">Full name *</Label>
+                  <Input
+                    id="displayName"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Jane Smith"
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="jane@example.com"
+                  />
+                </div>
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="jane@example.com"
-                />
+                <Label>Tier *</Label>
+                <Select value={selectedTierId} onValueChange={(v) => setSelectedTierId(v ?? '')}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a tier" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeTiers.map((tier) => (
+                      <SelectItem key={tier.id} value={tier.id}>
+                        {tier.name} — ${tier.price}/{tier.billingCycle === 'annual' ? 'year' : 'month'}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            </div>
 
-            <div className="space-y-2">
-              <Label>Tier *</Label>
-              <Select value={selectedTierId} onValueChange={(v) => setSelectedTierId(v ?? '')}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a tier" />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeTiers.map((tier) => (
-                    <SelectItem key={tier.id} value={tier.id}>
-                      {tier.name} — ${tier.price}/{tier.billingCycle === 'annual' ? 'year' : 'month'}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border p-4">
-              <div className="space-y-0.5">
-                <Label>Has this member paid?</Label>
-                <p className="text-sm text-muted-foreground">
-                  Toggle on if the member has already paid via an external method
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant={isPaid ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setIsPaid(!isPaid)}
-              >
-                {isPaid ? 'Paid' : 'Unpaid'}
-              </Button>
-            </div>
-
-            {isPaid && (
-              <div className="space-y-2">
-                <Label htmlFor="amount">Amount paid ({CURRENCY}) *</Label>
-                <Input
-                  id="amount"
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="0.00"
-                  required
-                />
-                {fees && (
+              <div className="flex flex-col justify-between gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 sm:flex-row sm:items-center">
+                <div className="space-y-0.5">
+                  <Label>Has this member paid?</Label>
                   <p className="text-xs text-muted-foreground">
-                    Org receives {CURRENCY} {fees.orgReceives} (platform fee: {CURRENCY} {fees.platformFee})
+                    Record an external cash, check, or bank transfer payment in the ledger
                   </p>
-                )}
+                </div>
+                <Button
+                  type="button"
+                  variant={isPaid ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setIsPaid(!isPaid)}
+                >
+                  {isPaid ? 'Paid' : 'Unpaid'}
+                </Button>
               </div>
-            )}
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="outline" onClick={() => router.push(`/org/${slug}/members`)}>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={loading || !displayName.trim() || !selectedTierId}
-              >
-                {loading ? (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                ) : (
-                  <UserPlus className="mr-2 size-4" />
-                )}
-                Add member
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+              {isPaid && (
+                <div className="space-y-2">
+                  <Label htmlFor="amount">Amount paid ({CURRENCY}) *</Label>
+                  <Input
+                    id="amount"
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="0.00"
+                    className="font-mono"
+                    required
+                  />
+                  {fees && (
+                    <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                      Org receives {CURRENCY} {fees.orgReceives} (platform fee: {CURRENCY} {fees.platformFee})
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={() => router.push(`/org/${slug}/members`)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={loading || !displayName.trim() || !selectedTierId}
+                >
+                  {loading ? (
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                  ) : (
+                    <UserPlus className="mr-2 size-4" />
+                  )}
+                  Add member
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

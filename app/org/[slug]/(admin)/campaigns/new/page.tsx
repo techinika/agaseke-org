@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
+import { PageHeader } from '@/components/shared/page-header';
 import { CampaignFormFields } from '@/components/donations/campaign-form-fields';
 import { useCreateCampaign } from '@/hooks/use-campaigns';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
@@ -39,16 +40,17 @@ export default function NewCampaignPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="border-b pb-4">
-        <Link href={`/org/${slug}/campaigns`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-2">
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <Link href={`/org/${slug}/campaigns`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" />
           Back to campaigns
         </Link>
-        <h1 className="text-2xl font-bold tracking-tight">Create Campaign</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Launch a new donation campaign with a goal and deadline.
-        </p>
+        <PageHeader
+          eyebrow="Fundraising"
+          title="Create Campaign"
+          description="Launch a structured donation appeal with a target amount and schedule."
+        />
       </div>
 
       <div className="max-w-2xl">

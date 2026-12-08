@@ -126,8 +126,9 @@ export default function FinancePage() {
   return (
     <div className="space-y-8">
       <PageHeader
+        eyebrow="Ledger & Payouts"
         title="Finance"
-        description="Net settled revenue, payouts, and transaction records"
+        description="Net settled revenue, bank payouts, and full transaction ledger"
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -155,11 +156,13 @@ export default function FinancePage() {
 
       {revenueStats.totalRevenue > 0 && (
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Available for withdrawal</p>
-                <p className="text-2xl font-bold tabular-nums">
+                <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                  Available for Withdrawal
+                </p>
+                <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
                   {availableForWithdrawal.toLocaleString()} {CURRENCY}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground tabular-nums">
@@ -172,7 +175,6 @@ export default function FinancePage() {
               <Button
                 onClick={handleRequestWithdrawal}
                 disabled={requestWithdrawal.isPending || hasPendingWithdrawal || availableForWithdrawal < MIN_WITHDRAWAL_AMOUNT}
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {requestWithdrawal.isPending ? (
                   <RefreshCw className="mr-2 size-4 animate-spin" />
@@ -193,10 +195,10 @@ export default function FinancePage() {
       {withdrawals && withdrawals.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Withdrawal History</CardTitle>
+            <CardTitle className="font-display text-lg">Withdrawal History</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="rounded-lg border">
+            <div className="overflow-hidden rounded-lg border border-border/80">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -209,7 +211,7 @@ export default function FinancePage() {
                 <TableBody>
                   {withdrawals.map((w) => (
                     <TableRow key={w.id}>
-                      <TableCell className="font-medium tabular-nums">
+                      <TableCell className="font-mono font-medium tabular-nums">
                         {w.amount.toLocaleString()} {CURRENCY}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
@@ -239,30 +241,26 @@ export default function FinancePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Transactions</CardTitle>
+          <CardTitle className="font-display text-lg">Transactions</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-4">
-            <StatCard
-              title="Total"
-              value={txnStats.total.toLocaleString()}
-              icon={Receipt}
-            />
-            <StatCard
-              title="Completed"
-              value={txnStats.completed.toLocaleString()}
-              icon={CheckCircle2}
-            />
-            <StatCard
-              title="Pending"
-              value={txnStats.pending.toLocaleString()}
-              icon={Clock}
-            />
-            <StatCard
-              title="Failed"
-              value={txnStats.failed.toLocaleString()}
-              icon={XCircle}
-            />
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-2 divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x rounded-lg border border-border/80 bg-muted/20">
+            <div className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Total</p>
+              <p className="mt-1 font-mono text-xl font-semibold tabular-nums">{txnStats.total.toLocaleString()}</p>
+            </div>
+            <div className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Completed</p>
+              <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-success">{txnStats.completed.toLocaleString()}</p>
+            </div>
+            <div className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Pending</p>
+              <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">{txnStats.pending.toLocaleString()}</p>
+            </div>
+            <div className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Failed</p>
+              <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-destructive">{txnStats.failed.toLocaleString()}</p>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -300,7 +298,7 @@ export default function FinancePage() {
               }
             />
           ) : (
-            <div className="rounded-lg border">
+            <div className="overflow-hidden rounded-lg border border-border/80">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -318,10 +316,10 @@ export default function FinancePage() {
                       <TableCell className="text-sm font-medium capitalize">
                         {txn.type}
                       </TableCell>
-                      <TableCell className="font-medium tabular-nums">
+                      <TableCell className="font-mono font-medium tabular-nums">
                         {txn.amount.toLocaleString()} {CURRENCY}
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground tabular-nums">
+                      <TableCell className="font-mono text-sm text-muted-foreground tabular-nums">
                         {txn.type === 'subscription' ? '-' : `${(txn.orgReceives ?? txn.amount).toLocaleString()} ${CURRENCY}`}
                       </TableCell>
                       <TableCell>
@@ -359,7 +357,7 @@ export default function FinancePage() {
             </div>
           )}
 
-          <p className="text-sm text-muted-foreground tabular-nums">
+          <p className="text-xs text-muted-foreground tabular-nums">
             Showing {filtered.length} of {transactions?.length ?? 0} transactions
           </p>
         </CardContent>

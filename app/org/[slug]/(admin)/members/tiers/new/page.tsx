@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
+import { PageHeader } from '@/components/shared/page-header';
 import { TierFormFields } from '@/components/members/tier-form-fields';
 import type { TierFormData } from '@/components/members/tier-form-fields';
 import { useCreateTier, useTiers } from '@/hooks/use-tiers';
@@ -29,16 +30,17 @@ export default function NewTierPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="border-b pb-4">
-        <Link href={`/org/${slug}/members`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-2">
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <Link href={`/org/${slug}/members`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" />
           Back to members
         </Link>
-        <h1 className="text-2xl font-bold tracking-tight">Create Tier</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Add a new membership tier for your organization.
-        </p>
+        <PageHeader
+          eyebrow="Membership Tiers"
+          title="Create Tier"
+          description="Define a new membership tier, billing interval, and member benefits."
+        />
       </div>
 
       <div className="max-w-2xl">
