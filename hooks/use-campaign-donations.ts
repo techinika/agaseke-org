@@ -14,8 +14,8 @@ export function useCampaignDonationTotals(orgId: string) {
       );
       const totals: Record<string, number> = {};
       for (const d of donations) {
-        if (d.campaignId) {
-          totals[d.campaignId] = (totals[d.campaignId] ?? 0) + d.amount;
+        if (d.status === 'active' && d.campaignId) {
+          totals[d.campaignId] = (totals[d.campaignId] ?? 0) + (d.orgReceives ?? d.amount);
         }
       }
       return totals;

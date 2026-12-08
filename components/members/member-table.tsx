@@ -131,11 +131,11 @@ export function MemberTable({ members, tiers, memberships, isLoading }: MemberTa
                       {membership?.status || 'Unknown'}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
-                    {format(member.joinedAt.toDate(), 'MMM d, yyyy')}
+                  <TableCell className="text-sm text-muted-foreground tabular-nums">
+                    {member.joinedAt?.toDate ? format(member.joinedAt.toDate(), 'MMM d, yyyy') : '-'}
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
-                    {membership?.renewsAt
+                  <TableCell className="text-sm text-muted-foreground tabular-nums">
+                    {membership?.renewsAt?.toDate
                       ? format(membership.renewsAt.toDate(), 'MMM d, yyyy')
                       : '-'}
                   </TableCell>

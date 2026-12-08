@@ -32,6 +32,7 @@ import { useTransactions } from '@/hooks/use-transactions';
 import { CURRENCY_SYMBOL, CURRENCY } from '@/lib/constants';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { stripHtml } from '@/lib/sanitize-html';
 
 export default function OrgDashboardPage() {
   const params = useParams();
@@ -136,7 +137,7 @@ export default function OrgDashboardPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
         <StatCard
           title="Total Members"
           value={stats.memberCount.toLocaleString()}
@@ -187,15 +188,15 @@ export default function OrgDashboardPage() {
                       <div className="flex items-start justify-between gap-4">
                         <div className="min-w-0 flex-1">
                           <p className="font-medium truncate">{c.title}</p>
-                          <p className="mt-0.5 text-sm text-muted-foreground line-clamp-1">{c.description}</p>
+                          <p className="mt-0.5 text-sm text-muted-foreground line-clamp-1">{stripHtml(c.description)}</p>
                         </div>
-                        <Badge variant="outline" className="shrink-0 text-xs">
-                          <Target className="mr-1 size-3" />
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums text-muted-foreground">
+                          <Target className="size-3.5 text-primary" />
                           {Math.round(progress)}%
-                        </Badge>
+                        </span>
                       </div>
                       <div className="mt-3">
-                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <div className="flex items-center justify-between text-xs tabular-nums text-muted-foreground">
                           <span>{raisedAmount.toLocaleString()} {CURRENCY} raised</span>
                           <span>Goal: {c.goalAmount.toLocaleString()} {CURRENCY}</span>
                         </div>
@@ -229,9 +230,9 @@ export default function OrgDashboardPage() {
             <CardContent className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
               <Link
                 href={`/org/${slug}/members`}
-                className="flex items-center gap-3 rounded-xl border p-4 transition-all hover:bg-muted hover:shadow-sm"
+                className="flex items-center gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/60"
               >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/10 to-primary/5">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                   <Users className="size-5 text-primary" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -242,9 +243,9 @@ export default function OrgDashboardPage() {
               </Link>
               <Link
                 href={`/org/${slug}/donations`}
-                className="flex items-center gap-3 rounded-xl border p-4 transition-all hover:bg-muted hover:shadow-sm"
+                className="flex items-center gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/60"
               >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/10 to-primary/5">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                   <Heart className="size-5 text-primary" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -255,9 +256,9 @@ export default function OrgDashboardPage() {
               </Link>
               <Link
                 href={`/org/${slug}/campaigns`}
-                className="flex items-center gap-3 rounded-xl border p-4 transition-all hover:bg-muted hover:shadow-sm"
+                className="flex items-center gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/60"
               >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/10 to-primary/5">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                   <Megaphone className="size-5 text-primary" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -268,9 +269,9 @@ export default function OrgDashboardPage() {
               </Link>
               <Link
                 href={`/org/${slug}/rooms`}
-                className="flex items-center gap-3 rounded-xl border p-4 transition-all hover:bg-muted hover:shadow-sm"
+                className="flex items-center gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/60"
               >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/10 to-primary/5">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                   <MessageSquare className="size-5 text-primary" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -281,9 +282,9 @@ export default function OrgDashboardPage() {
               </Link>
               <Link
                 href={`/org/${slug}/finance`}
-                className="flex items-center gap-3 rounded-xl border p-4 transition-all hover:bg-muted hover:shadow-sm"
+                className="flex items-center gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/60"
               >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/10 to-primary/5">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                   <DollarSign className="size-5 text-primary" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -294,9 +295,9 @@ export default function OrgDashboardPage() {
               </Link>
               <Link
                 href={`/org/${slug}/settings`}
-                className="flex items-center gap-3 rounded-xl border p-4 transition-all hover:bg-muted hover:shadow-sm"
+                className="flex items-center gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/60"
               >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/10 to-primary/5">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                   <Settings className="size-5 text-primary" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -320,7 +321,7 @@ export default function OrgDashboardPage() {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between rounded-lg bg-muted/50 p-4">
                     <div className="flex items-center gap-3">
-                      <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary/10 to-primary/5">
+                      <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10">
                         <DollarSign className="size-5 text-primary" />
                       </div>
                       <div>
@@ -328,11 +329,11 @@ export default function OrgDashboardPage() {
                         <p className="text-xs text-muted-foreground">All revenue</p>
                       </div>
                     </div>
-                    <p className="text-xl font-bold">{CURRENCY_SYMBOL}{stats.monthlyRevenue.toLocaleString()}</p>
+                    <p className="text-xl font-bold tabular-nums">{CURRENCY_SYMBOL}{stats.monthlyRevenue.toLocaleString()}</p>
                   </div>
                   <div className="flex items-center justify-between rounded-lg bg-muted/50 p-4">
                     <div className="flex items-center gap-3">
-                      <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-success/10 to-success/5">
+                      <div className="flex size-10 items-center justify-center rounded-xl bg-success/10">
                         <TrendingUp className="size-5 text-success" />
                       </div>
                       <div>
@@ -340,7 +341,7 @@ export default function OrgDashboardPage() {
                         <p className="text-xs text-muted-foreground">Total revenue</p>
                       </div>
                     </div>
-                    <p className="text-xl font-bold">{CURRENCY_SYMBOL}{stats.totalRevenue.toLocaleString()}</p>
+                    <p className="text-xl font-bold tabular-nums">{CURRENCY_SYMBOL}{stats.totalRevenue.toLocaleString()}</p>
                   </div>
                 </div>
               ) : (
@@ -409,19 +410,19 @@ export default function OrgDashboardPage() {
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Total donations</span>
-                <span className="font-medium">{stats.totalDonations.toLocaleString()}</span>
+                <span className="font-medium tabular-nums">{stats.totalDonations.toLocaleString()}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Active campaigns</span>
-                <span className="font-medium">{stats.activeCampaigns.toLocaleString()}</span>
+                <span className="font-medium tabular-nums">{stats.activeCampaigns.toLocaleString()}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">New members (this month)</span>
-                <span className="font-medium">{stats.newMembersThisMonth.toLocaleString()}</span>
+                <span className="font-medium tabular-nums">{stats.newMembersThisMonth.toLocaleString()}</span>
               </div>
               <div className="flex items-center justify-between border-t pt-4">
                 <span className="text-sm font-medium">Total revenue</span>
-                <span className="text-lg font-bold text-primary">{CURRENCY_SYMBOL}{stats.totalRevenue.toLocaleString()}</span>
+                <span className="text-lg font-bold tabular-nums text-primary">{CURRENCY_SYMBOL}{stats.totalRevenue.toLocaleString()}</span>
               </div>
             </CardContent>
           </Card>

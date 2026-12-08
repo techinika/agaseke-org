@@ -29,7 +29,7 @@ export function FinanceCharts({ transactions }: FinanceChartsProps) {
   const monthlyData = useMemo(() => {
     const byMonth = new Map<string, { membership: number; donation: number }>();
     transactions.forEach((txn) => {
-      if (txn.status !== 'completed') return;
+      if (txn.status !== 'completed' || !txn.createdAt?.toDate) return;
       const key = format(startOfMonth(txn.createdAt.toDate()), 'MMM yyyy');
       const existing = byMonth.get(key) ?? { membership: 0, donation: 0 };
       if (txn.type === 'membership') {

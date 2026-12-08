@@ -12,7 +12,7 @@ interface StatCardProps {
 
 export function StatCard({ title, value, icon: Icon, description, trend, className }: StatCardProps) {
   return (
-    <div className={cn('rounded-xl border bg-card p-5 text-card-foreground shadow-sm', className)}>
+    <div className={cn('rounded-xl border bg-card p-5 text-card-foreground', className)}>
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-muted-foreground">{title}</p>
         <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10">
@@ -20,11 +20,11 @@ export function StatCard({ title, value, icon: Icon, description, trend, classNa
         </div>
       </div>
       <div className="mt-3">
-        <p className="text-2xl font-bold">{value}</p>
+        <p className="text-2xl font-bold tabular-nums">{value}</p>
         {(description || trend) && (
           <div className="mt-1 flex items-center gap-2">
             {trend && (
-              <span className={cn('text-xs font-medium', trend.positive ? 'text-success' : 'text-destructive')}>
+              <span className={cn('text-xs font-medium tabular-nums', trend.positive ? 'text-success' : 'text-destructive')}>
                 {trend.positive ? '+' : ''}{trend.value}%
               </span>
             )}

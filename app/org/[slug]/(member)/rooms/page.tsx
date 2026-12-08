@@ -14,6 +14,7 @@ import { useTiers } from '@/hooks/use-tiers';
 import { Room } from '@/types/room';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 
 export default function RoomsPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -37,6 +38,7 @@ export default function RoomsPage() {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
+  const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
   const [showMobileList, setShowMobileList] = useState(true);
 
   const isAdmin = org?.adminIds?.includes(user?.uid ?? '');
@@ -85,12 +87,13 @@ export default function RoomsPage() {
     }
   }
 
-  async function handleDeleteRoom(room: Room) {
-    if (!confirm(`Delete "${room.name}"? This cannot be undone.`)) return;
+  async function confirmDeleteRoom() {
+    if (!roomToDelete) return;
     try {
-      await deleteRoom.mutateAsync(room.id);
-      if (selectedRoom?.id === room.id) setSelectedRoom(null);
+      await deleteRoom.mutateAsync(roomToDelete.id);
+      if (selectedRoom?.id === roomToDelete.id) setSelectedRoom(null);
       toast.success('Room deleted');
+      setRoomToDelete(null);
     } catch {
       toast.error('Failed to delete room');
     }
@@ -159,8 +162,9 @@ export default function RoomsPage() {
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    onClick={() => handleDeleteRoom(selectedRoom)}
+                    onClick={() => setRoomToDelete(selectedRoom)}
                     title="Delete room"
+                    aria-label="Delete room"
                     className="hover:text-destructive"
                   >
                     <Trash2 className="size-3.5" />
@@ -188,6 +192,17 @@ export default function RoomsPage() {
         isSubmitting={createRoom.isPending || updateRoom.isPending}
         editingRoom={editingRoom}
         tiers={tiers ?? []}
+      />
+
+      <ConfirmDialog
+        open={!!roomToDelete}
+        onOpenChange={(open) => { if (!open) setRoomToDelete(null); }}
+        title="Delete chat room"
+        description={`Delete "${roomToDelete?.name ?? ''}"? All messages in this room will become inaccessible.`}
+        confirmLabel="Delete room"
+        variant="destructive"
+        isPending={deleteRoom.isPending}
+        onConfirm={confirmDeleteRoom}
       />
     </div>
   );

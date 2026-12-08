@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
 import { useOrgAdmins, useAddOrgAdmin, useUpdateOrgAdmin, useRemoveOrgAdmin } from '@/hooks/use-admins';
 import { useAuthStore } from '@/store/auth-store';
@@ -21,6 +22,17 @@ import { toast } from 'sonner';
 import { queryDocuments } from '@/lib/firebase/firestore';
 import { COLLECTIONS } from '@/lib/constants';
 import { where } from 'firebase/firestore';
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function AdminsPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -37,6 +49,7 @@ export default function AdminsPage() {
   const [selectedRole, setSelectedRole] = useState<AdminRole>('super-admin');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingAdmin, setPendingAdmin] = useState<{ email: string; displayName: string; role: AdminRole } | null>(null);
+  const [adminToRemove, setAdminToRemove] = useState<{ id: string; uid: string; name: string; email?: string } | null>(null);
 
   const isAdmin = org?.adminIds.includes(user?.uid ?? '');
 
@@ -51,11 +64,17 @@ export default function AdminsPage() {
   }, [admins, creatorUid]);
 
   function openConfirmDialog() {
-    if (!email || !displayName) {
+    const trimmedEmail = email.trim().toLowerCase();
+    const trimmedName = displayName.trim();
+    if (!trimmedEmail || !trimmedName) {
       toast.error('Please fill in all fields');
       return;
     }
-    setPendingAdmin({ email, displayName, role: selectedRole });
+    if (!EMAIL_RE.test(trimmedEmail)) {
+      toast.error('Please enter a valid email address');
+      return;
+    }
+    setPendingAdmin({ email: trimmedEmail, displayName: trimmedName, role: selectedRole });
     setConfirmOpen(true);
   }
 
@@ -85,8 +104,12 @@ export default function AdminsPage() {
 
       // Send invitation email (fire-and-forget)
       const roleName = ADMIN_ROLES.find((r) => r.value === pendingAdmin.role)?.label || pendingAdmin.role;
+      const safeRole = escapeHtml(roleName);
+      const safeOrgName = escapeHtml(org?.name || 'an organization');
+      const safeName = escapeHtml(pendingAdmin.displayName);
+      const dashboardHref = `${typeof window !== 'undefined' ? window.location.origin : ''}/org/${encodeURIComponent(slug)}/dashboard`;
       const footerHtml = org?.name
-        ? `<p style="color:#999;font-size:12px;margin-top:24px;">You were added as a <strong>${roleName}</strong> admin for <strong>${org.name}</strong>.</p>`
+        ? `<p style="color:#999;font-size:12px;margin-top:24px;">You were added as a <strong>${safeRole}</strong> admin for <strong>${safeOrgName}</strong>.</p>`
         : '';
       fetch(`${WORKERS.comm.url}/send`, {
         method: 'POST',
@@ -100,10 +123,10 @@ export default function AdminsPage() {
           html: `
             <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;">
               <h2 style="color:#333;">Admin Invitation</h2>
-              <p>Hi ${pendingAdmin.displayName},</p>
-              <p>You have been added as a <strong>${roleName}</strong> for <strong>${org?.name || 'an organization'}</strong>.</p>
+              <p>Hi ${safeName},</p>
+              <p>You have been added as a <strong>${safeRole}</strong> for <strong>${safeOrgName}</strong>.</p>
               <p>Log in to your Quorum account to access the admin dashboard.</p>
-              <a href="${typeof window !== 'undefined' ? window.location.origin : ''}/org/${slug}/dashboard"
+              <a href="${escapeHtml(dashboardHref)}"
                  style="display:inline-block;padding:10px 20px;background:#FF0000;color:#fff;text-decoration:none;border-radius:6px;margin-top:12px;">
                 Go to Dashboard
               </a>
@@ -131,11 +154,16 @@ export default function AdminsPage() {
     }
   }
 
-  async function handleRemoveAdmin(adminId: string, uid: string, name: string, email?: string) {
-    if (!confirm(`Remove ${name} as admin? This cannot be undone.`)) return;
+  async function confirmRemoveAdmin() {
+    if (!adminToRemove) return;
     try {
-      await removeAdmin.mutateAsync({ adminId, uid, email });
+      await removeAdmin.mutateAsync({
+        adminId: adminToRemove.id,
+        uid: adminToRemove.uid,
+        email: adminToRemove.email,
+      });
       toast.success('Admin removed');
+      setAdminToRemove(null);
     } catch {
       toast.error('Failed to remove admin');
     }
@@ -143,8 +171,12 @@ export default function AdminsPage() {
 
   function handleResendInvitation(adminEmail: string, adminName: string, adminRole: AdminRole) {
     const roleName = ADMIN_ROLES.find((r) => r.value === adminRole)?.label || adminRole;
+    const safeRole = escapeHtml(roleName);
+    const safeOrgName = escapeHtml(org?.name || 'an organization');
+    const safeName = escapeHtml(adminName);
+    const dashboardHref = `${typeof window !== 'undefined' ? window.location.origin : ''}/org/${encodeURIComponent(slug)}/dashboard`;
     const footerHtml = org?.name
-      ? `<p style="color:#999;font-size:12px;margin-top:24px;">You were added as a <strong>${roleName}</strong> admin for <strong>${org.name}</strong>.</p>`
+      ? `<p style="color:#999;font-size:12px;margin-top:24px;">You were added as a <strong>${safeRole}</strong> admin for <strong>${safeOrgName}</strong>.</p>`
       : '';
     fetch(`${WORKERS.comm.url}/send`, {
       method: 'POST',
@@ -158,10 +190,10 @@ export default function AdminsPage() {
         html: `
           <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;">
             <h2 style="color:#333;">Admin Invitation Reminder</h2>
-            <p>Hi ${adminName},</p>
-            <p>This is a reminder that you have been added as a <strong>${roleName}</strong> for <strong>${org?.name || 'an organization'}</strong>.</p>
+            <p>Hi ${safeName},</p>
+            <p>This is a reminder that you have been added as a <strong>${safeRole}</strong> for <strong>${safeOrgName}</strong>.</p>
             <p>Log in to your Quorum account to access the admin dashboard.</p>
-            <a href="${typeof window !== 'undefined' ? window.location.origin : ''}/org/${slug}/dashboard"
+            <a href="${escapeHtml(dashboardHref)}"
                style="display:inline-block;padding:10px 20px;background:#FF0000;color:#fff;text-decoration:none;border-radius:6px;margin-top:12px;">
               Go to Dashboard
             </a>
@@ -170,7 +202,10 @@ export default function AdminsPage() {
         `,
       }),
     })
-      .then(() => toast.success('Invitation resent'))
+      .then((res) => {
+        if (!res.ok) throw new Error('Request failed');
+        toast.success('Invitation resent');
+      })
       .catch(() => toast.error('Failed to resend invitation'));
   }
 
@@ -306,6 +341,7 @@ export default function AdminsPage() {
                               size="icon"
                               onClick={() => handleResendInvitation(admin.email, admin.displayName, admin.role)}
                               title="Resend invitation"
+                              aria-label={`Resend invitation to ${admin.displayName}`}
                               className="hover:text-primary"
                             >
                               <Mail className="size-4" />
@@ -329,7 +365,16 @@ export default function AdminsPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleRemoveAdmin(admin.id, admin.uid, admin.displayName, admin.email)}
+                            onClick={() =>
+                              setAdminToRemove({
+                                id: admin.id,
+                                uid: admin.uid,
+                                name: admin.displayName,
+                                email: admin.email,
+                              })
+                            }
+                            aria-label={`Remove ${admin.displayName}`}
+                            title="Remove administrator"
                             className="hover:text-destructive"
                           >
                             <Trash2 className="size-4" />
@@ -407,6 +452,17 @@ export default function AdminsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!adminToRemove}
+        onOpenChange={(open) => { if (!open) setAdminToRemove(null); }}
+        title="Remove administrator"
+        description={`Remove ${adminToRemove?.name ?? 'this person'} as an administrator? They will immediately lose dashboard access.`}
+        confirmLabel="Remove admin"
+        variant="destructive"
+        isPending={removeAdmin.isPending}
+        onConfirm={confirmRemoveAdmin}
+      />
     </div>
   );
 }

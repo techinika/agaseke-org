@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth-store';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
+import { Button } from '@/components/ui/button';
 import { Loader2, ShieldAlert } from 'lucide-react';
 
 interface AdminGuardProps {
@@ -18,21 +20,15 @@ export function AdminGuard({ children }: AdminGuardProps) {
   const { data: org, isLoading: orgLoading } = useOrganizationBySlug(slug ?? '');
 
   const isLoading = authLoading || orgLoading;
+  const isSuperAdmin = !!profile?.isAdmin;
+  const isOrgAdmin = !!user && !!org?.adminIds?.includes(user.uid);
+  const hasAdminCapability = isOrgAdmin || isSuperAdmin;
 
   useEffect(() => {
-    if (!isLoading && (!profile || profile.type !== 'org_admin')) {
-      router.push('/');
+    if (!isLoading && !user) {
+      router.replace(slug ? `/auth/login?redirect=/org/${slug}/dashboard` : '/auth/login');
     }
-  }, [profile, isLoading, router]);
-
-  useEffect(() => {
-    if (!isLoading && profile?.type === 'org_admin' && org && user) {
-      const isOrgAdmin = org.adminIds?.includes(user.uid);
-      if (!isOrgAdmin) {
-        router.push('/');
-      }
-    }
-  }, [isLoading, profile, org, user, router]);
+  }, [user, isLoading, router, slug]);
 
   if (isLoading) {
     return (
@@ -42,30 +38,28 @@ export function AdminGuard({ children }: AdminGuardProps) {
     );
   }
 
-  if (!profile || profile.type !== 'org_admin') {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 py-20">
-        <div className="flex size-16 items-center justify-center rounded-full bg-muted">
-          <ShieldAlert className="size-8 text-muted-foreground" />
-        </div>
-        <h2 className="text-xl font-bold">Admin access required</h2>
-        <p className="text-muted-foreground">
-          You need admin privileges to access this page.
-        </p>
-      </div>
-    );
+  if (!user) {
+    return null;
   }
 
-  if (org && user && !org.adminIds?.includes(user.uid)) {
+  if (org && !hasAdminCapability) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 py-20">
-        <div className="flex size-16 items-center justify-center rounded-full bg-muted">
-          <ShieldAlert className="size-8 text-muted-foreground" />
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 py-20 text-center">
+        <div className="flex size-14 items-center justify-center rounded-xl border bg-muted/50">
+          <ShieldAlert className="size-7 text-muted-foreground" />
         </div>
-        <h2 className="text-xl font-bold">Not authorized</h2>
-        <p className="text-muted-foreground">
-          You are not an admin of this organization.
+        <h2 className="text-xl font-bold">Admin access required</h2>
+        <p className="max-w-sm text-sm text-muted-foreground">
+          You are not an administrator of {org.name}. Contact an organization admin for access.
         </p>
+        <div className="flex gap-3 pt-2">
+          <Link href={slug ? `/org/${slug}` : '/org'}>
+            <Button variant="outline" size="sm">View public page</Button>
+          </Link>
+          <Link href="/org">
+            <Button size="sm">My organizations</Button>
+          </Link>
+        </div>
       </div>
     );
   }

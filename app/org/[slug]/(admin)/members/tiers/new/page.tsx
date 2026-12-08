@@ -47,6 +47,7 @@ export default function NewTierPage() {
           onCancel={() => router.push(`/org/${slug}/members`)}
           submitLabel="Create tier"
           submittingLabel="Creating..."
+          plan={org?.subscriptionPlan ?? 'starter'}
         />
       </div>
     </div>

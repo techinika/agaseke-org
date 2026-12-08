@@ -7,7 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Check, Crown, Users, ArrowUp, ArrowDown, Loader2, CreditCard, AlertTriangle, Tag } from 'lucide-react';
-import { SUBSCRIPTION_PRICING, type SubscriptionPlan, MULTI_MONTH_DISCOUNT_RATE, MIN_MONTHS_FOR_DISCOUNT } from '@/lib/constants';
+import {
+  SUBSCRIPTION_PRICING,
+  type SubscriptionPlan,
+  MULTI_MONTH_DISCOUNT_RATE,
+  MIN_MONTHS_FOR_DISCOUNT,
+  MAX_SUBSCRIPTION_MONTHS,
+} from '@/lib/constants';
 import { useAuthStore } from '@/store/auth-store';
 import { WORKERS } from '@/lib/workers';
 
@@ -16,7 +22,7 @@ const planOrder: SubscriptionPlan[] = ['starter', 'growth', 'enterprise'];
 const planColors: Record<SubscriptionPlan, string> = {
   starter: 'bg-muted text-muted-foreground',
   growth: 'bg-primary/10 text-primary',
-  enterprise: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
+  enterprise: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
 };
 
 function formatPrice(price: number): string {
@@ -68,10 +74,10 @@ export default function SubscriptionPage() {
           setCurrentPlan(data.plan || 'starter');
           setCurrentMonths(data.months || 1);
           setCurrentEndDate(data.endDate || '');
-          setMemberCount(data.pricing?.maxMembers ?? SUBSCRIPTION_PRICING[(data.plan as SubscriptionPlan) || 'starter'].maxMembers);
+          setMemberCount(typeof data.memberCount === 'number' ? data.memberCount : 0);
         }
       } catch {
-        // Use defaults
+        // Keep safe defaults
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -81,9 +87,10 @@ export default function SubscriptionPage() {
   }, [slug, user]);
 
   const plan = SUBSCRIPTION_PRICING[currentPlan];
-  const memberPercentage = Math.min((memberCount / plan.maxMembers) * 100, 100);
-  const isNearLimit = memberPercentage >= 80;
-  const isAtLimit = memberPercentage >= 100;
+  const hasFiniteLimit = Number.isFinite(plan.maxMembers) && plan.maxMembers > 0;
+  const memberPercentage = hasFiniteLimit ? Math.min((memberCount / plan.maxMembers) * 100, 100) : 0;
+  const isNearLimit = hasFiniteLimit && memberPercentage >= 80;
+  const isAtLimit = hasFiniteLimit && memberPercentage >= 100;
 
   function calculatePrice(planKey: SubscriptionPlan, selectedMonths: number): PriceBreakdown {
     const info = SUBSCRIPTION_PRICING[planKey];
@@ -109,7 +116,7 @@ export default function SubscriptionPage() {
   }
 
   function handleUpgrade(target: SubscriptionPlan) {
-    router.push(`/org/${slug}/subscription/upgrade?currentPlan=${currentPlan}`);
+    router.push(`/org/${slug}/subscription/upgrade?currentPlan=${currentPlan}&targetPlan=${target}&months=${months}`);
   }
 
   if (loading) {
@@ -131,7 +138,7 @@ export default function SubscriptionPage() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className={`flex size-10 items-center justify-center rounded-xl ${planColors[currentPlan]}`}>
                 <Crown className="size-5" />
@@ -146,7 +153,7 @@ export default function SubscriptionPage() {
                 </CardDescription>
               </div>
             </div>
-            <Badge variant="outline" className={planColors[currentPlan]}>
+            <Badge variant="outline" className={`${planColors[currentPlan]} tabular-nums`}>
               {currentPricing.total === 0 ? 'Free' : `$${formatPrice(currentPricing.total)}/${currentMonths > 1 ? `${currentMonths}mo` : 'mo'}`}
             </Badge>
           </div>
@@ -155,13 +162,13 @@ export default function SubscriptionPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-lg border p-4">
               <p className="text-sm text-muted-foreground">Monthly rate</p>
-              <p className="text-2xl font-bold">
+              <p className="text-2xl font-bold tabular-nums">
                 {currentPricing.monthlyRate === 0 ? 'Free' : `$${formatPrice(currentPricing.monthlyRate)}`}
               </p>
               <p className="text-xs text-muted-foreground">
                 per month
                 {currentPricing.hasDiscount && (
-                  <span className="ml-1 text-green-600 dark:text-green-400">
+                  <span className="ml-1 text-success">
                     (${formatPrice(currentPricing.perMonthEffective)}/mo effective)
                   </span>
                 )}
@@ -169,8 +176,8 @@ export default function SubscriptionPage() {
             </div>
             <div className="rounded-lg border p-4">
               <p className="text-sm text-muted-foreground">Transaction fee</p>
-              <p className="text-2xl font-bold">{(plan.platformFeeRate * 100).toFixed(0)}%</p>
-              <p className="text-xs text-muted-foreground">on donations & memberships</p>
+              <p className="text-2xl font-bold tabular-nums">{(plan.platformFeeRate * 100).toFixed(0)}%</p>
+              <p className="text-xs text-muted-foreground">on donations &amp; memberships</p>
             </div>
           </div>
 
@@ -178,33 +185,60 @@ export default function SubscriptionPage() {
             <div className="flex items-center justify-between text-sm">
               <span className="flex items-center gap-2 text-muted-foreground">
                 <Users className="size-4" />
-                Members
+                Active members
               </span>
-              <span className="font-medium">
-                {memberCount} / {plan.maxMembers === Infinity ? '∞' : plan.maxMembers.toLocaleString()}
+              <span className="font-medium tabular-nums">
+                {memberCount.toLocaleString()} / {hasFiniteLimit ? plan.maxMembers.toLocaleString() : 'Unlimited'}
               </span>
             </div>
-            <div className={`h-2 rounded-full bg-muted ${isAtLimit ? 'bg-destructive/20' : isNearLimit ? 'bg-yellow-200 dark:bg-yellow-900/30' : ''}`}>
-              <div
-                className={`h-full rounded-full transition-all ${isAtLimit ? 'bg-destructive' : isNearLimit ? 'bg-yellow-500' : 'bg-primary'}`}
-                style={{ width: `${memberPercentage}%` }}
-              />
-            </div>
+            {hasFiniteLimit && (
+              <div className={`h-2 rounded-full bg-muted ${isAtLimit ? 'bg-destructive/20' : isNearLimit ? 'bg-amber-200 dark:bg-amber-900/30' : ''}`}>
+                <div
+                  className={`h-full rounded-full transition-all ${isAtLimit ? 'bg-destructive' : isNearLimit ? 'bg-amber-500' : 'bg-primary'}`}
+                  style={{ width: `${memberPercentage}%` }}
+                />
+              </div>
+            )}
             {isAtLimit && (
               <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-                <AlertTriangle className="size-4" />
+                <AlertTriangle className="size-4 shrink-0" />
                 You have reached the member limit. Upgrade to add more members.
               </div>
             )}
             {isNearLimit && !isAtLimit && (
-              <div className="flex items-center gap-2 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 p-3 text-sm text-yellow-600 dark:text-yellow-400">
-                <AlertTriangle className="size-4" />
+              <div className="flex items-center gap-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 p-3 text-sm text-amber-700 dark:text-amber-300">
+                <AlertTriangle className="size-4 shrink-0" />
                 You are approaching the member limit for your current plan.
               </div>
             )}
           </div>
         </CardContent>
       </Card>
+
+      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold">Compare billing duration</p>
+          <p className="text-xs text-muted-foreground">
+            Save {(MULTI_MONTH_DISCOUNT_RATE * 100).toFixed(0)}% when paying for {MIN_MONTHS_FOR_DISCOUNT}–{MAX_SUBSCRIPTION_MONTHS} months upfront
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {[1, 3, 5, 6, 12].map((presetMonths) => (
+            <button
+              key={presetMonths}
+              type="button"
+              onClick={() => setMonths(presetMonths)}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium tabular-nums transition-colors ${
+                months === presetMonths
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
+              }`}
+            >
+              {presetMonths} mo{presetMonths >= MIN_MONTHS_FOR_DISCOUNT ? ' (-10%)' : ''}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {planOrder.map((planKey) => {
@@ -232,29 +266,29 @@ export default function SubscriptionPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <span className="text-3xl font-bold">
+                  <span className="text-3xl font-bold tabular-nums">
                     {displayPrice.total === 0 ? 'Free' : `$${formatPrice(displayPrice.total)}`}
                   </span>
                   {displayPrice.total > 0 && (
-                    <span className="text-muted-foreground">
+                    <span className="text-muted-foreground tabular-nums">
                       /{months}mo
                     </span>
                   )}
                   {displayPrice.hasDiscount && planKey !== 'starter' && (
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground tabular-nums">
                       ${formatPrice(displayPrice.monthlyRate)}/mo &middot; save {(MULTI_MONTH_DISCOUNT_RATE * 100).toFixed(0)}%
                     </p>
                   )}
                 </div>
 
                 {displayPrice.hasDiscount && planKey !== 'starter' && (
-                  <div className="flex items-center gap-2 rounded-lg bg-green-50 dark:bg-green-900/20 px-3 py-2 text-sm text-green-700 dark:text-green-400">
-                    <Tag className="size-4" />
-                    Save ${formatPrice(displayPrice.discountAmount)} ({(MULTI_MONTH_DISCOUNT_RATE * 100).toFixed(0)}% off — {MIN_MONTHS_FOR_DISCOUNT}+ months)
+                  <div className="flex items-center gap-2 rounded-lg bg-green-50 dark:bg-green-900/20 px-3 py-2 text-sm text-green-700 dark:text-green-400 tabular-nums">
+                    <Tag className="size-4 shrink-0" />
+                    Save ${formatPrice(displayPrice.discountAmount)} ({(MULTI_MONTH_DISCOUNT_RATE * 100).toFixed(0)}% off)
                   </div>
                 )}
 
-                <div className="rounded-lg bg-muted/50 px-3 py-2 text-center text-sm font-medium">
+                <div className="rounded-lg bg-muted/50 px-3 py-2 text-center text-sm font-medium tabular-nums">
                   {(planInfo.platformFeeRate * 100).toFixed(0)}% transaction fee
                 </div>
 
@@ -343,7 +377,7 @@ export default function SubscriptionPage() {
             <h4 className="text-sm font-medium">How fees work</h4>
             <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
               <li>• Starter plan: 10% platform fee on all donations and memberships</li>
-              <li>• Growth & Enterprise plans: 5% platform fee on all donations and memberships</li>
+              <li>• Growth &amp; Enterprise plans: 5% platform fee on all donations and memberships</li>
               <li>• Subscription fee is separate from the transaction fee</li>
               <li>• Subscribe for {MIN_MONTHS_FOR_DISCOUNT}+ months to save {(MULTI_MONTH_DISCOUNT_RATE * 100).toFixed(0)}% on the subscription fee</li>
               <li>• Choose who pays the transaction fee: your organization or the donor</li>

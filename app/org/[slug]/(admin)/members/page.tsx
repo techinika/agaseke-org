@@ -1,17 +1,20 @@
 'use client';
 
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Plus, Users, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/shared/page-header';
 import { EmptyState } from '@/components/shared/empty-state';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { TierCard } from '@/components/members/tier-card';
 import { MemberTable } from '@/components/members/member-table';
 import { useTiers, useUpdateTier, useDeleteTier } from '@/hooks/use-tiers';
 import { useOrgMembers } from '@/hooks/use-members';
 import { useMemberships } from '@/hooks/use-memberships';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
+import { getPlatformFeeRate } from '@/lib/fees';
 import { Tier } from '@/types/membership';
 import { toast } from 'sonner';
 
@@ -27,6 +30,9 @@ export default function MembersPage() {
 
   const updateTier = useUpdateTier(orgId);
   const deleteTier = useDeleteTier(orgId);
+  const [tierToDelete, setTierToDelete] = useState<Tier | null>(null);
+
+  const feeRate = getPlatformFeeRate(org?.subscriptionPlan ?? 'starter');
 
   function handleEdit(tier: Tier) {
     router.push(`/org/${slug}/members/tiers/${tier.id}/edit`);
@@ -41,10 +47,12 @@ export default function MembersPage() {
     }
   }
 
-  async function handleDelete(tier: Tier) {
+  async function confirmDeleteTier() {
+    if (!tierToDelete) return;
     try {
-      await deleteTier.mutateAsync(tier.id);
+      await deleteTier.mutateAsync(tierToDelete.id);
       toast.success('Tier deleted');
+      setTierToDelete(null);
     } catch {
       toast.error('Failed to delete tier');
     }
@@ -103,9 +111,10 @@ export default function MembersPage() {
                 <TierCard
                   key={tier.id}
                   tier={tier}
+                  feeRate={feeRate}
                   onEdit={handleEdit}
                   onToggleActive={handleToggleActive}
-                  onDelete={handleDelete}
+                  onDelete={setTierToDelete}
                 />
               ))}
             </div>
@@ -124,6 +133,16 @@ export default function MembersPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      <ConfirmDialog
+        open={!!tierToDelete}
+        onOpenChange={(open) => { if (!open) setTierToDelete(null); }}
+        title="Delete membership tier"
+        description={`Delete "${tierToDelete?.name}"? Existing members on this tier will keep their records, but new signups won't see it.`}
+        confirmLabel="Delete tier"
+        isPending={deleteTier.isPending}
+        onConfirm={confirmDeleteTier}
+      />
     </div>
   );
 }

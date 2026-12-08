@@ -69,8 +69,8 @@ const tiers = [
       'Bulk member import',
       'SLA guarantee',
     ],
-    cta: 'Contact sales',
-    ctaHref: '/#contact',
+    cta: 'Start Enterprise',
+    ctaHref: '/auth/signup',
   },
 ];
 
@@ -135,35 +135,40 @@ export default function PricingPage() {
           {tiers.map((tier) => (
             <div
               key={tier.name}
-              className={`relative flex flex-col rounded-2xl border bg-card p-8 transition-all ${
+              className={`relative flex flex-col rounded-2xl border bg-card p-8 transition-colors ${
                 tier.highlight
-                  ? 'border-primary shadow-lg ring-1 ring-primary/20 scale-[1.02]'
-                  : 'hover:shadow-md'
+                  ? 'border-primary ring-1 ring-primary/20'
+                  : 'hover:border-foreground/20'
               }`}
             >
-              {tier.highlight && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-primary px-4 py-1 text-xs font-semibold text-primary-foreground">
-                  Most popular
-                </div>
-              )}
               <div className="mb-6">
-                <h3 className="text-xl font-semibold">{tier.name}</h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xl font-semibold">{tier.name}</h3>
+                  {tier.highlight && (
+                    <span className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
+                      Popular
+                    </span>
+                  )}
+                </div>
                 <p className="mt-1 text-sm text-muted-foreground">{tier.description}</p>
               </div>
-              <div className="mb-6">
+              <div className="mb-6 tabular-nums">
                 <span className="text-4xl font-bold">{tier.price}</span>
                 {tier.period && (
                   <span className="text-muted-foreground">{tier.period}</span>
                 )}
               </div>
-              <div className="mb-2 rounded-lg bg-muted/50 px-4 py-2 text-center text-sm font-medium">
-                <Users className="mr-1.5 inline size-4 text-muted-foreground" />
-                {tier.memberLimit}
+              <div className="mb-6 space-y-1.5 border-y py-3 text-sm tabular-nums">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Capacity</span>
+                  <span className="font-medium">{tier.memberLimit}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Platform fee</span>
+                  <span className="font-semibold text-primary">{tier.transactionFee}</span>
+                </div>
               </div>
-              <div className="mb-2 rounded-lg bg-primary/10 px-4 py-2 text-center text-sm font-medium text-primary">
-                {tier.transactionFee} transaction fee
-              </div>
-              <ul className="mb-8 mt-4 flex-1 space-y-3">
+              <ul className="mb-8 flex-1 space-y-3">
                 {tier.features.map((feature) => (
                   <li key={feature} className="flex items-start gap-3 text-sm">
                     <Check className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -265,9 +270,9 @@ export default function PricingPage() {
                   Start free
                 </Button>
               </Link>
-              <Link href="/#contact">
+              <Link href="#faq">
                 <Button variant="outline" size="lg" className="h-13 px-8 text-base">
-                  Contact sales
+                  Read pricing FAQ
                 </Button>
               </Link>
             </div>

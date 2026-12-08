@@ -305,7 +305,7 @@ export default function CreateOrgPage() {
                     {logoUploading ? 'Uploading...' : 'Choose file'}
                   </Button>
                   {form.logoURL && (
-                    <img src={form.logoURL} alt="Preview" className="size-16 rounded-lg object-cover border" />
+                    <img src={form.logoURL} alt="Preview" referrerPolicy="no-referrer" className="size-16 rounded-lg object-cover border" />
                   )}
                   <p className="text-xs text-muted-foreground">
                     Your logo will appear on your organization page. You can change it later in settings.

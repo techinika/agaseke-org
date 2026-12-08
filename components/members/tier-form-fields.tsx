@@ -16,12 +16,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { BillingCycle } from '@/lib/constants';
+import { BillingCycle, CURRENCY, type SubscriptionPlan } from '@/lib/constants';
+import { calculateFee, getPlatformFeeRate } from '@/lib/fees';
 
 const tierSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   description: z.string().min(10, 'Description must be at least 10 characters'),
-  price: z.coerce.number().min(1, 'Price must be at least 1'),
+  price: z.coerce.number().min(0, 'Price cannot be negative'),
   billingCycle: z.enum(['monthly', 'annual', 'one_time'] as const),
   benefits: z.array(z.string()).min(1, 'At least one benefit is required'),
   platformFeePayer: z.enum(['org', 'donor']),
@@ -35,6 +36,7 @@ interface TierFormFieldsProps {
   submitLabel: string;
   submittingLabel: string;
   defaultValues?: TierFormData;
+  plan?: SubscriptionPlan;
 }
 
 export function TierFormFields({
@@ -43,8 +45,11 @@ export function TierFormFields({
   submitLabel,
   submittingLabel,
   defaultValues,
+  plan = 'starter',
 }: TierFormFieldsProps) {
-  const initialBenefits = defaultValues?.benefits?.length ? defaultValues.benefits.map((b) => ({ id: crypto.randomUUID(), value: b })) : [{ id: crypto.randomUUID(), value: '' }];
+  const initialBenefits = defaultValues?.benefits?.length
+    ? defaultValues.benefits.map((b) => ({ id: crypto.randomUUID(), value: b }))
+    : [{ id: crypto.randomUUID(), value: '' }];
   const [benefits, setBenefits] = useState<{ id: string; value: string }[]>(initialBenefits);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -66,7 +71,10 @@ export function TierFormFields({
     },
   });
 
-  const price = watch('price');
+  const price = Number(watch('price')) || 0;
+  const feeRatePercent = Math.round(getPlatformFeeRate(plan) * 100);
+  const orgPaysPreview = calculateFee(price, 'org', plan);
+  const donorPaysPreview = calculateFee(price, 'donor', plan);
 
   function addBenefit() {
     setBenefits([...benefits, { id: crypto.randomUUID(), value: '' }]);
@@ -85,8 +93,11 @@ export function TierFormFields({
     const filtered = benefits.map((b) => b.value).filter((v) => v.trim().length > 0);
     if (filtered.length === 0) return;
     setIsSubmitting(true);
-    await onSubmit({ ...data, benefits: filtered, platformFeePayer: data.platformFeePayer });
-    setIsSubmitting(false);
+    try {
+      await onSubmit({ ...data, benefits: filtered, platformFeePayer: data.platformFeePayer });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -101,10 +112,10 @@ export function TierFormFields({
         <Textarea id="description" placeholder="What does this tier include?" rows={3} {...register('description')} />
         {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="price">Price ($)</Label>
-          <Input id="price" type="number" min={1} {...register('price')} />
+          <Label htmlFor="price">Price ({CURRENCY})</Label>
+          <Input id="price" type="number" min={0} step="0.01" className="tabular-nums" {...register('price')} />
           {errors.price && <p className="text-xs text-destructive">{errors.price.message}</p>}
         </div>
         <div className="space-y-2">
@@ -127,10 +138,10 @@ export function TierFormFields({
       <div className="space-y-2">
         <Label>Platform fee payer</Label>
         <p className="text-xs text-muted-foreground">
-          Quorum charges a 10% platform fee. Choose who pays it.
+          Current plan platform fee is {feeRatePercent}%. Choose who covers it on paid tiers.
         </p>
-        <div className="flex flex-col sm:flex-row gap-4">
-          <label className="flex items-center gap-2 rounded-lg border p-3 flex-1 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+        <div className="flex flex-col gap-4 sm:flex-row">
+          <label className="flex flex-1 cursor-pointer items-center gap-2 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
             <input
               type="radio"
               value="org"
@@ -139,14 +150,14 @@ export function TierFormFields({
             />
             <div>
               <span className="text-sm font-medium">Organization pays</span>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                 {price > 0
-                  ? `You receive ${price.toLocaleString()} USD, platform deducts ${(price * 0.1).toLocaleString()} USD`
+                  ? `You receive ${orgPaysPreview.orgReceives.toLocaleString()} ${CURRENCY}, fee is ${orgPaysPreview.platformFee.toLocaleString()} ${CURRENCY}`
                   : 'Fee deducted from payout'}
               </p>
             </div>
           </label>
-          <label className="flex items-center gap-2 rounded-lg border p-3 flex-1 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+          <label className="flex flex-1 cursor-pointer items-center gap-2 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
             <input
               type="radio"
               value="donor"
@@ -154,11 +165,11 @@ export function TierFormFields({
               className="accent-primary"
             />
             <div>
-              <span className="text-sm font-medium">Donor pays</span>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <span className="text-sm font-medium">Member pays</span>
+              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                 {price > 0
-                  ? `Donor pays ${Math.ceil(price / 0.9).toLocaleString()} USD, you receive ${price.toLocaleString()} USD`
-                  : '10% added to checkout'}
+                  ? `Member pays ${donorPaysPreview.totalToPay.toLocaleString()} ${CURRENCY}, you receive ${donorPaysPreview.orgReceives.toLocaleString()} ${CURRENCY}`
+                  : `${feeRatePercent}% added to checkout`}
               </p>
             </div>
           </label>

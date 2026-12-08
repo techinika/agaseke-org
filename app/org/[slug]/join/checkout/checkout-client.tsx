@@ -6,7 +6,6 @@ import { Loader2, ArrowLeft, CheckCircle2, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
 import { OrgCheckoutLayout } from '@/components/shared/org-checkout-layout';
 import { OrgNotFound } from '@/components/shared/org-not-found';
 import { useActiveTiers } from '@/hooks/use-tiers';
@@ -45,18 +44,18 @@ export default function JoinCheckoutClient({ slug, initialOrg }: JoinCheckoutCli
 
   const feeBreakdown = useMemo(() => {
     if (!tier) return null;
-    return calculateFee(tier.price, feePayer);
-  }, [tier, feePayer]);
+    return calculateFee(tier.price, feePayer, org?.subscriptionPlan ?? 'starter');
+  }, [tier, feePayer, org?.subscriptionPlan]);
 
   const [isProcessing, setIsProcessing] = useState(false);
 
   async function handlePayment() {
-    if (!user || !org || !tier) return;
+    if (!user || !org || !tier || !feeBreakdown) return;
     setIsProcessing(true);
     const orderId = generateOrderId();
-    let membershipId: string | null = null;
+    const isFreeTier = feeBreakdown.totalToPay <= 0;
+
     try {
-      // Check member limit
       const plan = SUBSCRIPTION_PRICING[org.subscriptionPlan || 'starter'];
       const members = await queryDocuments(
         `${COLLECTIONS.ORGANIZATIONS}/${org.id}/${SUBCOLLECTIONS.MEMBERS}`,
@@ -69,7 +68,7 @@ export default function JoinCheckoutClient({ slug, initialOrg }: JoinCheckoutCli
       }
 
       const now = Timestamp.now();
-      const totalToPay = feeBreakdown!.totalToPay;
+      const totalToPay = feeBreakdown.totalToPay;
       const returnUrl = getReturnUrl(slug, orderId, 'membership');
 
       const renewsAt = tier.billingCycle === 'monthly'
@@ -78,14 +77,19 @@ export default function JoinCheckoutClient({ slug, initialOrg }: JoinCheckoutCli
           ? new Timestamp(now.seconds + 365 * 24 * 3600, 0)
           : null;
 
-      membershipId = await createMembership.mutateAsync({
+      const initialStatus = isFreeTier ? 'active' : 'pending';
+
+      const membershipId = await createMembership.mutateAsync({
         orgId: org.id,
         userId: user.uid,
         tierId: tier.id,
-        status: 'pending',
+        tierName: tier.name,
+        amount: totalToPay,
+        depositId: orderId,
+        status: initialStatus,
         startDate: now,
         renewsAt,
-        autoRenew: true,
+        autoRenew: !isFreeTier && tier.billingCycle !== 'one_time',
         createdAt: now,
       });
 
@@ -93,23 +97,29 @@ export default function JoinCheckoutClient({ slug, initialOrg }: JoinCheckoutCli
         userId: user.uid,
         membershipId,
         tierId: tier.id,
-        status: 'pending',
+        status: initialStatus,
         depositId: orderId,
         joinedAt: now,
         displayName: profile?.displayName || user.displayName || 'Member',
-        photoURL: profile?.photoURL || user.photoURL,
+        photoURL: profile?.photoURL || user.photoURL || null,
       });
 
       await updateDocument(`${COLLECTIONS.ORGANIZATIONS}/${org.id}`, {
         memberIds: arrayUnion(user.uid),
       });
 
+      if (isFreeTier) {
+        toast.success(`Welcome to ${org.name}! Your membership is now active.`);
+        router.push(`/org/${slug}/my-membership`);
+        return;
+      }
+
       const txData: Record<string, unknown> = {
         orgId: org.id,
         userId: user.uid,
         amount: totalToPay,
-        platformFee: feeBreakdown!.platformFee,
-        orgReceives: feeBreakdown!.orgReceives,
+        platformFee: feeBreakdown.platformFee,
+        orgReceives: feeBreakdown.orgReceives,
         currency: 'USD',
         type: 'membership',
         referenceId: orderId,
@@ -162,7 +172,7 @@ export default function JoinCheckoutClient({ slug, initialOrg }: JoinCheckoutCli
               <CardDescription>You need to sign in to complete your membership.</CardDescription>
             </CardHeader>
             <CardFooter className="justify-center">
-              <Button onClick={() => router.push(`/auth/login?redirect=/org/${slug}/join`)}>
+              <Button onClick={() => router.push(`/auth/login?redirect=/org/${slug}/join${tierId ? `?tierId=${tierId}` : ''}`)}>
                 Sign in
               </Button>
             </CardFooter>
@@ -201,6 +211,8 @@ export default function JoinCheckoutClient({ slug, initialOrg }: JoinCheckoutCli
     );
   }
 
+  const totalToPay = feeBreakdown?.totalToPay ?? 0;
+
   return (
     <OrgCheckoutLayout org={org} slug={slug}>
       <div className="mx-auto w-full max-w-lg px-4 py-8 sm:py-12">
@@ -210,26 +222,28 @@ export default function JoinCheckoutClient({ slug, initialOrg }: JoinCheckoutCli
             <CardDescription>Join {org.name} as a {tier.name} member</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6 p-4 sm:p-6">
-            <div className="rounded-lg border bg-muted/50 p-4">
+            <div className="rounded-lg border bg-muted/40 p-4">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="font-semibold">{tier.name}</p>
                   <p className="text-sm text-muted-foreground">{tier.description}</p>
                 </div>
                 <div className="text-left sm:text-right">
-                  <p className="text-xl font-bold">
-                    {feeBreakdown?.totalToPay.toLocaleString()} {CURRENCY}
+                  <p className="text-xl font-bold tabular-nums">
+                    {totalToPay === 0 ? 'Free' : `${totalToPay.toLocaleString()} ${CURRENCY}`}
                   </p>
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {tier.benefits.map((b, i) => (
-                  <Badge key={i} variant="outline" className="text-xs">
-                    <CheckCircle2 className="mr-1 size-3 text-success" />
-                    {b}
-                  </Badge>
-                ))}
-              </div>
+              {tier.benefits.length > 0 && (
+                <ul className="mt-4 space-y-2 border-t pt-3">
+                  {tier.benefits.map((b, i) => (
+                    <li key={i} className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <CheckCircle2 className="size-3.5 shrink-0 text-success" />
+                      <span>{b}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </CardContent>
           <div className="flex flex-col gap-3 border-t p-4 sm:flex-row sm:p-6">
@@ -242,17 +256,17 @@ export default function JoinCheckoutClient({ slug, initialOrg }: JoinCheckoutCli
               Choose tier
             </Button>
             <Button
-              className="order-1 flex-1 sm:order-2"
+              className="order-1 flex-1 sm:order-2 tabular-nums"
               size="lg"
               disabled={isProcessing}
               onClick={handlePayment}
             >
               {isProcessing && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Pay {feeBreakdown?.totalToPay.toLocaleString()} {CURRENCY}
+              {totalToPay === 0 ? 'Activate membership' : `Pay ${totalToPay.toLocaleString()} ${CURRENCY}`}
             </Button>
           </div>
         </Card>
       </div>
-      </OrgCheckoutLayout>
+    </OrgCheckoutLayout>
   );
 }

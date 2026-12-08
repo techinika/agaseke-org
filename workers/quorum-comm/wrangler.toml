@@ -5,11 +5,14 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 FIREBASE_PROJECT_ID = "agaseke4org"
-
-[secrets]
-FIREBASE_ADMIN_CLIENT_EMAIL = ""
-FIREBASE_ADMIN_PRIVATE_KEY = ""
-API_KEY = ""
 ALLOWED_ORIGIN = "https://quorum-org-app.vercel.app"
-RESEND_API_KEY = ""
-RESEND_FROM_EMAIL = ""
+APP_URL = "https://quorum-org-app.vercel.app"
+DEFAULT_FROM_EMAIL = "noreply@quorum.app"
+DEFAULT_FROM_NAME = "Quorum"
+
+# Required Cloudflare Worker secrets (configure via `wrangler secret put`):
+# - FIREBASE_ADMIN_CLIENT_EMAIL
+# - FIREBASE_ADMIN_PRIVATE_KEY
+# - API_KEY
+# - RESEND_API_KEY
+# - RESEND_FROM_EMAIL

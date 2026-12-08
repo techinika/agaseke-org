@@ -10,9 +10,9 @@ import {
   ChevronRight,
   Shield,
   CreditCard,
+  Check,
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
 import PublicOrgHeader from '@/components/shared/public-org-header';
 import PublicOrgFooter from '@/components/shared/public-org-footer';
 import { RichTextContent } from '@/components/shared/rich-text-content';
@@ -65,25 +65,25 @@ export default function OrgProfileClient({ slug, initialOrg }: OrgProfileClientP
     <BrandColorWrapper org={org}>
       <PublicOrgHeader org={org} slug={slug} />
       <div className="min-h-screen">
-        <div className="relative h-64 bg-gradient-to-br from-primary/90 via-primary/60 to-primary/30 sm:h-80">
+        <div className="relative h-64 bg-primary sm:h-80">
           {org.coverURL && (
             <img
               src={org.coverURL}
               alt=""
+              referrerPolicy="no-referrer"
               className="absolute inset-0 size-full object-cover"
             />
           )}
-          {org.coverURL && (
-            <div className="absolute inset-0 bg-black/50" />
-          )}
+          <div className={org.coverURL ? 'absolute inset-0 bg-black/55' : 'absolute inset-0 bg-black/25'} />
           <div className="absolute inset-x-0 bottom-0 px-4 pb-8 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-6xl">
               <div className="flex items-end gap-6">
                 {org.logoURL && (
-                  <div className="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-white shadow-lg sm:size-28">
+                  <div className="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-white shadow-sm sm:size-28">
                     <img
                       src={org.logoURL}
                       alt={org.name}
+                      referrerPolicy="no-referrer"
                       className="size-full rounded-2xl object-cover"
                     />
                   </div>
@@ -140,18 +140,18 @@ export default function OrgProfileClient({ slug, initialOrg }: OrgProfileClientP
                             <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                               <Target className="size-5 text-primary" />
                             </div>
-                            <Badge variant="outline" className="shrink-0 text-xs">
-                              {raisedAmount.toLocaleString()} raised
-                            </Badge>
+                            <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
+                              ${raisedAmount.toLocaleString()} raised
+                            </span>
                           </div>
                           <h3 className="mt-3 font-semibold">{c.title}</h3>
                           <div className="mt-1 line-clamp-2 text-sm text-muted-foreground"><RichTextContent html={c.description} /></div>
                           <div className="mt-4">
-                            <div className="flex items-center justify-between text-sm">
+                            <div className="flex items-center justify-between text-sm tabular-nums">
                               <span className="font-medium">{Math.round(progress)}%</span>
-                            <span className="text-muted-foreground">
-                              {raisedAmount.toLocaleString()} / {c.goalAmount.toLocaleString()} USD
-                            </span>
+                              <span className="text-muted-foreground">
+                                {raisedAmount.toLocaleString()} / {c.goalAmount.toLocaleString()} USD
+                              </span>
                             </div>
                             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
                               <div
@@ -181,23 +181,27 @@ export default function OrgProfileClient({ slug, initialOrg }: OrgProfileClientP
                       <Link
                         key={tier.id}
                         href={`/org/${slug}/join?tierId=${tier.id}`}
-                        className="block rounded-xl border bg-card p-5 transition-all hover:shadow-md hover:border-primary/30"
+                        className="block rounded-xl border bg-card p-5 transition-colors hover:border-primary/40"
                       >
-                        <div className="flex items-start justify-between">
-                          <div>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
                             <h3 className="font-semibold">{tier.name}</h3>
                             <p className="mt-1 text-sm text-muted-foreground">{tier.description}</p>
                           </div>
-                          <div className="text-right">
-                            <p className="text-xl font-bold">${tier.price}</p>
-                            <p className="text-xs text-muted-foreground">/{tier.billingCycle === 'one_time' ? 'once' : tier.billingCycle}</p>
+                          <div className="shrink-0 text-right tabular-nums">
+                            <p className="text-xl font-bold">
+                              {tier.price <= 0 ? 'Free' : `$${tier.price}`}
+                            </p>
+                            {tier.price > 0 && (
+                              <p className="text-xs text-muted-foreground">/{tier.billingCycle === 'one_time' ? 'once' : tier.billingCycle}</p>
+                            )}
                           </div>
                         </div>
                         {tier.benefits.length > 0 && (
                           <ul className="mt-4 space-y-2 border-t pt-4">
                             {tier.benefits.map((b, i) => (
                               <li key={i} className="flex items-center gap-2 text-sm text-muted-foreground">
-                                <div className="size-1.5 rounded-full bg-primary" />
+                                <Check className="size-3.5 shrink-0 text-primary" />
                                 {b}
                               </li>
                             ))}
@@ -240,20 +244,18 @@ export default function OrgProfileClient({ slug, initialOrg }: OrgProfileClientP
                   </div>
                   <div>
                     <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Members</dt>
-                    <dd className="mt-1 text-sm font-medium">{members?.length ?? 0}</dd>
+                    <dd className="mt-1 text-sm font-medium tabular-nums">{members?.length ?? 0}</dd>
                   </div>
                   <div>
                     <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Status</dt>
-                    <dd className="mt-1">
-                      <Badge variant="outline" className="bg-success/10 text-success">
-                        {org.status === 'active' ? 'Active' : 'Inactive'}
-                      </Badge>
+                    <dd className="mt-1 text-sm font-medium text-success">
+                      {org.status === 'active' ? 'Active' : 'Inactive'}
                     </dd>
                   </div>
                 </dl>
               </div>
 
-              <div className="rounded-xl border bg-gradient-to-br from-primary/5 to-primary/10 p-6">
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-6">
                 <CreditCard className="size-8 text-primary" />
                 <h3 className="mt-3 font-semibold">Support with a donation</h3>
                 <p className="mt-1 text-sm text-muted-foreground">

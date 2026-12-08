@@ -20,9 +20,13 @@ head_sampling_rate = 1
 
 [vars]
 FIREBASE_PROJECT_ID = "agaseke4org"
-
-[secrets]
 ALLOWED_ORIGIN = "https://quorum-org-app.vercel.app"
-  QUORUM_PAYMENTS_URL = "https://quorum-payments.agasekeforcreators.workers.dev"
-  QUORUM_COMM_URL = "https://quorum-comm.agasekeforcreators.workers.dev"
+QUORUM_PAYMENTS_URL = "https://quorum-payments.agasekeforcreators.workers.dev"
+QUORUM_COMM_URL = "https://quorum-comm.agasekeforcreators.workers.dev"
 APP_URL = "https://quorum-org-app.vercel.app"
+
+# Required Cloudflare Worker secrets (configure via `wrangler secret put`):
+# - FIREBASE_ADMIN_CLIENT_EMAIL
+# - FIREBASE_ADMIN_PRIVATE_KEY
+# - API_KEY
+# - CRON_SECRET

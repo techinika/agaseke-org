@@ -8,6 +8,7 @@ export interface Donation {
   donorName: string;
   donorEmail: string | null;
   campaignId: string | null;
+  campaignName?: string | null;
   amount: number;
   platformFee: number;
   orgReceives: number;

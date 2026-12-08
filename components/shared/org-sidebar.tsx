@@ -26,6 +26,7 @@ import { useUIStore } from "@/store/ui-store";
 import { useAuthStore } from "@/store/auth-store";
 import { logOut } from "@/lib/firebase/auth";
 import { useRouter } from "next/navigation";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 interface OrgSidebarProps {
   orgSlug: string;
@@ -104,9 +105,9 @@ export function OrgSidebar({ orgSlug, orgName }: OrgSidebarProps) {
                   if (window.innerWidth < 1024) setSidebarOpen(false);
                 }}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all",
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   isActive
-                    ? "bg-gradient-to-r from-primary/10 to-primary/5 text-primary shadow-sm"
+                    ? "bg-primary/10 text-primary"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
@@ -180,6 +181,7 @@ export function OrgSidebar({ orgSlug, orgName }: OrgSidebarProps) {
                 All organizations
               </Button>
             </Link>
+            <ThemeToggle showLabel className="w-full justify-start h-8" />
             <Button
               variant="ghost"
               size="sm"

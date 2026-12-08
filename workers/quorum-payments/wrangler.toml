@@ -5,19 +5,16 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 PESAPAL_BASE_URL = "https://pay.pesapal.com/v3"
-
-# Uncomment for production:
-# PESAPAL_BASE_URL = "https://pay.pesapal.com/v3"
-
-[secrets]
-PESAPAL_CONSUMER_KEY = ""
-PESAPAL_CONSUMER_SECRET = ""
-PESAPAL_IPN_URL_ID = ""
-FIREBASE_ADMIN_CLIENT_EMAIL = ""
-FIREBASE_ADMIN_PRIVATE_KEY = ""
-CRON_SECRET = ""
-API_KEY = ""
-WORKER_URL = ""
+FIREBASE_PROJECT_ID = "agaseke4org"
 ALLOWED_ORIGIN = "https://quorum-org-app.vercel.app"
-  QUORUM_COMM_URL = "https://quorum-comm.agasekeforcreators.workers.dev"
-  QUORUM_SUBSCRIPTIONS_URL = "https://quorum-subscriptions.agasekeforcreators.workers.dev"
+QUORUM_COMM_URL = "https://quorum-comm.agasekeforcreators.workers.dev"
+QUORUM_SUBSCRIPTIONS_URL = "https://quorum-subscriptions.agasekeforcreators.workers.dev"
+
+# Required Cloudflare Worker secrets (configure via `wrangler secret put`):
+# - PESAPAL_CONSUMER_KEY
+# - PESAPAL_CONSUMER_SECRET
+# - PESAPAL_IPN_URL_ID
+# - FIREBASE_ADMIN_CLIENT_EMAIL
+# - FIREBASE_ADMIN_PRIVATE_KEY
+# - CRON_SECRET
+# - API_KEY

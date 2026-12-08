@@ -5,30 +5,46 @@ export interface Env {
   PESAPAL_IPN_URL_ID: string;
   FIREBASE_ADMIN_CLIENT_EMAIL: string;
   FIREBASE_ADMIN_PRIVATE_KEY: string;
+  FIREBASE_PROJECT_ID?: string;
   CRON_SECRET: string;
   API_KEY: string;
-  WORKER_URL: string;
-  ALLOWED_ORIGIN: string;
-  QUORUM_COMM_URL: string;
-  QUORUM_SUBSCRIPTIONS_URL: string;
+  ALLOWED_ORIGIN?: string;
+  QUORUM_COMM_URL?: string;
+  QUORUM_SUBSCRIPTIONS_URL?: string;
 }
 
 export function generateCorrelationId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function jsonResp(data: unknown, status = 200, env?: Env): Response {
+export function getCorsOrigin(request?: Request, env?: Env): string {
+  const raw = env?.ALLOWED_ORIGIN || 'https://quorum-org-app.vercel.app';
+  const allowed = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  const reqOrigin = request?.headers.get('Origin');
+  if (reqOrigin && allowed.includes(reqOrigin)) return reqOrigin;
+  if (allowed.includes('*')) return '*';
+  return allowed[0] || 'https://quorum-org-app.vercel.app';
+}
+
+export function jsonResp(data: unknown, status = 200, env?: Env, request?: Request): Response {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': env?.ALLOWED_ORIGIN || '*',
+      'Access-Control-Allow-Origin': getCorsOrigin(request, env),
+      'Vary': 'Origin',
     },
   });
 }
 
-export function errorResp(message: string, status = 500, env?: Env): Response {
-  return jsonResp({ error: message }, status, env);
+export function errorResp(message: string, status = 500, env?: Env, request?: Request): Response {
+  return jsonResp({ error: message }, status, env, request);
+}
+
+export function getProjectId(env: Env): string {
+  if (env.FIREBASE_PROJECT_ID) return env.FIREBASE_PROJECT_ID;
+  const domain = env.FIREBASE_ADMIN_CLIENT_EMAIL?.split('@')[1] || '';
+  return domain.replace(/(\.iam)?\.gserviceaccount\.com$/, '');
 }
 
 // Firebase Admin REST API helpers
@@ -80,7 +96,7 @@ export async function getFirebaseAccessToken(email: string, privateKey: string):
     throw new Error(`Firebase token request failed: ${tokenRes.status} ${errText.slice(0, 300)}`);
   }
 
-  const tokenData = await tokenRes.json();
+  const tokenData = (await tokenRes.json()) as { access_token: string; expires_in: number };
   cachedAccessToken = { token: tokenData.access_token, expiresAt: Date.now() + (tokenData.expires_in - 60) * 1000 };
   return tokenData.access_token;
 }
@@ -103,7 +119,7 @@ export async function firestoreGet(collection: string, docId: string, accessToke
   const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}/${docId}`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!res.ok) return null;
-  const doc = await res.json();
+  const doc = (await res.json()) as Record<string, unknown>;
   return firestoreDocToData(doc);
 }
 
@@ -126,11 +142,15 @@ export async function firestoreQuery(
     }),
   });
 
-  if (!res.ok) return [];
-  const results = await res.json();
+  if (!res.ok) {
+    const errText = await res.text();
+    console.error(`firestoreQuery(${collection}) failed: ${res.status} ${errText.slice(0, 200)}`);
+    return [];
+  }
+  const results = (await res.json()) as Array<Record<string, unknown>>;
   return results
-    .filter((r: Record<string, unknown>) => r.document)
-    .map((r: Record<string, unknown>) => {
+    .filter((r) => r.document)
+    .map((r) => {
       const doc = r.document as Record<string, unknown>;
       const name = doc.name as string;
       const id = name.split('/').pop() || '';
@@ -145,7 +165,11 @@ export async function firestoreUpdate(
   accessToken: string,
   projectId: string
 ): Promise<void> {
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}/${docId}`;
+  const keys = Object.keys(data);
+  if (keys.length === 0) return;
+
+  const maskParams = keys.map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&');
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}/${docId}?${maskParams}`;
   const fields: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(data)) {
     if (value === undefined || value === null) {
@@ -161,11 +185,16 @@ export async function firestoreUpdate(
     }
   }
 
-  await fetch(url, {
+  const res = await fetch(url, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ fields }),
   });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`firestoreUpdate(${collection}/${docId}) failed: ${res.status} ${errText.slice(0, 300)}`);
+  }
 }
 
 export async function firestoreIncrementField(
@@ -178,7 +207,7 @@ export async function firestoreIncrementField(
 ): Promise<void> {
   const documentPath = `projects/${projectId}/databases/(default)/documents/${collectionPath}/${docId}`;
   const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:commit`;
-  await fetch(url, {
+  const res = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -193,6 +222,11 @@ export async function firestoreIncrementField(
       }],
     }),
   });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`firestoreIncrementField(${collectionPath}/${docId}.${field}) failed: ${res.status} ${errText.slice(0, 300)}`);
+  }
 }
 
 function firestoreDocToData(doc: Record<string, unknown>): Record<string, unknown> {

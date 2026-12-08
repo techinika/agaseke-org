@@ -6,17 +6,22 @@ export interface FeeBreakdown {
   orgReceives: number;
 }
 
+function roundCents(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
 export function calculateFee(amount: number, feePayer: PlatformFeePayer, plan: SubscriptionPlan = 'starter'): FeeBreakdown {
+  const safeAmount = Math.max(0, roundCents(amount));
   const feeRate = SUBSCRIPTION_PRICING[plan].platformFeeRate;
   if (feePayer === 'org') {
-    const totalToPay = amount;
-    const platformFee = Math.round(amount * feeRate);
-    const orgReceives = amount - platformFee;
+    const totalToPay = safeAmount;
+    const platformFee = roundCents(safeAmount * feeRate);
+    const orgReceives = roundCents(safeAmount - platformFee);
     return { totalToPay, platformFee, orgReceives };
   }
-  const orgReceives = amount;
-  const totalToPay = Math.ceil(amount / (1 - feeRate));
-  const platformFee = totalToPay - orgReceives;
+  const orgReceives = safeAmount;
+  const totalToPay = Math.ceil((safeAmount / (1 - feeRate)) * 100) / 100;
+  const platformFee = roundCents(totalToPay - orgReceives);
   return { totalToPay, platformFee, orgReceives };
 }
 

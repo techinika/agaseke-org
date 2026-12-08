@@ -5,7 +5,7 @@ export interface Env {
   FIREBASE_ADMIN_PRIVATE_KEY: string;
   FIREBASE_PROJECT_ID: string;
   API_KEY: string;
-  ALLOWED_ORIGIN: string;
+  ALLOWED_ORIGIN?: string;
   QUORUM_PAYMENTS_URL: string;
   QUORUM_COMM_URL: string;
   CRON_SECRET: string;
@@ -16,38 +16,62 @@ export function generateCorrelationId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function jsonResp(data: unknown, status = 200, env?: Env): Response {
+export function getCorsOrigin(request?: Request, env?: Env): string {
+  const raw = env?.ALLOWED_ORIGIN || 'https://quorum-org-app.vercel.app';
+  const allowed = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  const reqOrigin = request?.headers.get('Origin');
+  if (reqOrigin && allowed.includes(reqOrigin)) return reqOrigin;
+  if (allowed.includes('*')) return '*';
+  return allowed[0] || 'https://quorum-org-app.vercel.app';
+}
+
+export function jsonResp(data: unknown, status = 200, env?: Env, request?: Request): Response {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': env?.ALLOWED_ORIGIN || '*',
+      'Access-Control-Allow-Origin': getCorsOrigin(request, env),
+      'Vary': 'Origin',
     },
   });
 }
 
-export function errorResp(message: string, status = 500, env?: Env): Response {
-  return jsonResp({ error: message }, status, env);
+export function errorResp(message: string, status = 500, env?: Env, request?: Request): Response {
+  return jsonResp({ error: message }, status, env, request);
+}
+
+export function getProjectId(env: Env): string {
+  if (env.FIREBASE_PROJECT_ID) return env.FIREBASE_PROJECT_ID;
+  const domain = env.FIREBASE_ADMIN_CLIENT_EMAIL?.split('@')[1] || '';
+  return domain.replace(/(\.iam)?\.gserviceaccount\.com$/, '');
 }
 
 const FIREBASE_CERTS_URI = 'https://www.googleapis.com/service_accounts/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 
-interface JwtPayload { iss?: string; sub?: string; aud?: string; exp?: number; iat?: number; email?: string; user_id?: string; [key: string]: unknown; }
+interface JwtPayload {
+  iss?: string;
+  sub?: string;
+  aud?: string;
+  exp?: number;
+  iat?: number;
+  email?: string;
+  user_id?: string;
+  [key: string]: unknown;
+}
 
 let cachedKeys: { keys: ReturnType<typeof importX509>[]; fetchedAt: number } | null = null;
 
-function extractPayload(p: Record<string, unknown>): JwtPayload {
-  return p as unknown as JwtPayload;
-}
-
-export async function verifyFirebaseToken(token: string): Promise<JwtPayload | null> {
+export async function verifyFirebaseToken(token: string, projectId: string): Promise<JwtPayload | null> {
   try {
-    const projectId = 'agaseke4org';
+    if (!token || !projectId) return null;
 
     if (!cachedKeys || Date.now() - cachedKeys.fetchedAt > 3600000) {
       const res = await fetch(FIREBASE_CERTS_URI);
-      const data = await res.json() as Record<string, string>;
-      cachedKeys = { keys: Object.values(data).map(k => importX509(k, 'RS256')), fetchedAt: Date.now() };
+      if (!res.ok) {
+        throw new Error(`Failed to fetch Firebase certificates: ${res.status}`);
+      }
+      const data = (await res.json()) as Record<string, string>;
+      cachedKeys = { keys: Object.values(data).map((k) => importX509(k, 'RS256')), fetchedAt: Date.now() };
     }
 
     for (const keyPromise of cachedKeys.keys) {
@@ -57,8 +81,10 @@ export async function verifyFirebaseToken(token: string): Promise<JwtPayload | n
           issuer: `https://securetoken.google.com/${projectId}`,
           audience: projectId,
         });
-        return extractPayload(payload as unknown as Record<string, unknown>);
-      } catch { continue; }
+        return payload as unknown as JwtPayload;
+      } catch {
+        continue;
+      }
     }
     return null;
   } catch {
@@ -92,7 +118,7 @@ export async function getFirebaseAccessToken(email: string, privateKey: string):
 
   const cryptoKey = await crypto.subtle.importKey(
     'pkcs8',
-    pemToDer(privateKey),
+    pemToArrayBuffer(privateKey),
     { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
     false,
     ['sign']
@@ -115,23 +141,32 @@ export async function getFirebaseAccessToken(email: string, privateKey: string):
     throw new Error(`Firebase token request failed: ${tokenRes.status} ${errText.slice(0, 300)}`);
   }
 
-  const tokenData = await tokenRes.json();
+  const tokenData = (await tokenRes.json()) as { access_token: string; expires_in: number };
   cachedAccessToken = { token: tokenData.access_token, expiresAt: Date.now() + (tokenData.expires_in - 60) * 1000 };
   return tokenData.access_token;
 }
 
-function pemToDer(pem: string): Uint8Array {
-  const b64 = pem.replace(/[^A-Za-z0-9+/=]/g, '');
-  return Buffer.from(b64, 'base64');
+function pemToArrayBuffer(pem: string): ArrayBuffer {
+  const cleaned = pem
+    .replace(/-----BEGIN PRIVATE KEY-----/g, '')
+    .replace(/-----END PRIVATE KEY-----/g, '')
+    .replace(/\\n/g, '')
+    .replace(/\s/g, '');
+  const binaryString = atob(cleaned);
+  const bytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  return bytes.buffer;
 }
 
 // Firestore REST API helpers
-export async function firestoreGet(collection: string, docId: string, accessToken: string, projectId: string): Promise<Record<string, unknown> | null> {
+export async function firestoreGet(collection: string, docId: string, accessToken: string, projectId: string): Promise<(Record<string, unknown> & { id: string }) | null> {
   const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}/${docId}`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!res.ok) return null;
-  const doc = await res.json();
-  return firestoreDocToData(doc);
+  const doc = (await res.json()) as Record<string, unknown>;
+  return { id: docId, ...firestoreDocToData(doc) };
 }
 
 export async function firestoreQuery(
@@ -139,10 +174,14 @@ export async function firestoreQuery(
   field: string,
   value: string,
   accessToken: string,
-  projectId: string
+  projectId: string,
+  parentPath?: string
 ): Promise<Array<Record<string, unknown> & { id: string }>> {
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery`;
-  const res = await fetch(url, {
+  const base = parentPath
+    ? `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${parentPath}:runQuery`
+    : `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery`;
+
+  const res = await fetch(base, {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -153,45 +192,15 @@ export async function firestoreQuery(
     }),
   });
 
-  if (!res.ok) return [];
-  const results = await res.json();
+  if (!res.ok) {
+    const errText = await res.text();
+    console.error(`firestoreQuery(${collection}) failed: ${res.status} ${errText.slice(0, 200)}`);
+    return [];
+  }
+  const results = (await res.json()) as Array<Record<string, unknown>>;
   return results
-    .filter((r: Record<string, unknown>) => r.document)
-    .map((r: Record<string, unknown>) => {
-      const doc = r.document as Record<string, unknown>;
-      const name = doc.name as string;
-      const id = name.split('/').pop() || '';
-      return { id, ...firestoreDocToData(doc) };
-    });
-}
-
-export async function firestoreQueryComposite(
-  collection: string,
-  filters: Array<{ field: string; value: string }>,
-  accessToken: string,
-  projectId: string
-): Promise<Array<Record<string, unknown> & { id: string }>> {
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery`;
-  const where = filters.length === 1
-    ? { fieldFilter: { field: { fieldPath: filters[0].field }, op: 'EQUAL', value: { stringValue: filters[0].value } } }
-    : { compositeFilter: { op: 'AND', filters: filters.map(f => ({ fieldFilter: { field: { fieldPath: f.field }, op: 'EQUAL', value: { stringValue: f.value } } })) } };
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: collection }],
-        where,
-      },
-    }),
-  });
-
-  if (!res.ok) return [];
-  const results = await res.json();
-  return results
-    .filter((r: Record<string, unknown>) => r.document)
-    .map((r: Record<string, unknown>) => {
+    .filter((r) => r.document)
+    .map((r) => {
       const doc = r.document as Record<string, unknown>;
       const name = doc.name as string;
       const id = name.split('/').pop() || '';
@@ -206,7 +215,11 @@ export async function firestoreUpdate(
   accessToken: string,
   projectId: string
 ): Promise<void> {
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}/${docId}`;
+  const keys = Object.keys(data);
+  if (keys.length === 0) return;
+
+  const maskParams = keys.map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&');
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}/${docId}?${maskParams}`;
   const fields: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(data)) {
     if (value === undefined || value === null) {
@@ -222,11 +235,16 @@ export async function firestoreUpdate(
     }
   }
 
-  await fetch(url, {
+  const res = await fetch(url, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ fields }),
   });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`firestoreUpdate(${collection}/${docId}) failed: ${res.status} ${errText.slice(0, 300)}`);
+  }
 }
 
 export async function firestoreCreate(
@@ -234,7 +252,7 @@ export async function firestoreCreate(
   data: Record<string, unknown>,
   accessToken: string,
   projectId: string
-): Promise<string | null> {
+): Promise<string> {
   const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}`;
   const fields: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(data)) {
@@ -257,10 +275,13 @@ export async function firestoreCreate(
     body: JSON.stringify({ fields }),
   });
 
-  if (!res.ok) return null;
-  const doc = await res.json();
-  const name = doc.name as string;
-  return name.split('/').pop() || null;
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`firestoreCreate(${collection}) failed: ${res.status} ${errText.slice(0, 300)}`);
+  }
+
+  const doc = (await res.json()) as { name: string };
+  return doc.name.split('/').pop() || '';
 }
 
 function firestoreDocToData(doc: Record<string, unknown>): Record<string, unknown> {

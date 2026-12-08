@@ -27,6 +27,6 @@ export async function sendViaResend(apiKey: string, params: ResendEmailParams): 
     throw new Error(`Resend API error: ${res.status} ${errBody.slice(0, 300)}`);
   }
 
-  const data = await res.json();
+  const data = (await res.json()) as { id: string };
   return { id: data.id };
 }

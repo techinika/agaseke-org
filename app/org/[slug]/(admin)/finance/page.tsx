@@ -16,7 +16,7 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { useTransactions } from '@/hooks/use-transactions';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
 import { useMemberships } from '@/hooks/use-memberships';
-import { useRequestWithdrawal, usePendingWithdrawals } from '@/hooks/use-withdrawals';
+import { useRequestWithdrawal, usePendingWithdrawals, useWithdrawals } from '@/hooks/use-withdrawals';
 import { CURRENCY, TXN_STATUSES, MIN_WITHDRAWAL_AMOUNT } from '@/lib/constants';
 import { useAuthStore } from '@/store/auth-store';
 import { toast } from 'sonner';
@@ -35,29 +35,46 @@ const statusIcons: Record<string, typeof Clock> = {
   refunded: XCircle,
 };
 
+function roundCents(n: number): number {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
 export default function FinancePage() {
   const { slug } = useParams<{ slug: string }>();
   const { data: org } = useOrganizationBySlug(slug);
   const orgId = org?.id ?? '';
   const { data: transactions } = useTransactions(orgId);
   const { data: memberships } = useMemberships(orgId);
+  const { data: withdrawals } = useWithdrawals(orgId);
+  const { data: pendingWithdrawals } = usePendingWithdrawals(orgId);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const { user } = useAuthStore();
   const requestWithdrawal = useRequestWithdrawal(orgId);
-  const { data: pendingWithdrawals } = usePendingWithdrawals(orgId);
 
   const revenueStats = useMemo(() => {
-    const completed = transactions?.filter((t) => t.status === 'completed') ?? [];
-    const totalRevenue = completed.reduce((sum, t) => sum + t.amount, 0);
-    const donationRevenue = completed
-      .filter((t) => t.type === 'donation')
-      .reduce((sum, t) => sum + t.amount, 0);
-    const membershipRevenue = completed
-      .filter((t) => t.type === 'membership')
-      .reduce((sum, t) => sum + t.amount, 0);
+    const completed = (transactions ?? []).filter((t) => t.status === 'completed' && t.type !== 'subscription');
+    const totalRevenue = roundCents(completed.reduce((sum, t) => sum + (t.orgReceives ?? t.amount), 0));
+    const donationRevenue = roundCents(
+      completed.filter((t) => t.type === 'donation').reduce((sum, t) => sum + (t.orgReceives ?? t.amount), 0)
+    );
+    const membershipRevenue = roundCents(
+      completed.filter((t) => t.type === 'membership').reduce((sum, t) => sum + (t.orgReceives ?? t.amount), 0)
+    );
     const outstandingRenewals = memberships?.filter((m) => m.status === 'active')?.length ?? 0;
     return { totalRevenue, donationRevenue, membershipRevenue, outstandingRenewals };
   }, [transactions, memberships]);
+
+  const withdrawnTotal = useMemo(() => {
+    return roundCents(
+      (withdrawals ?? [])
+        .filter((w) => w.status !== 'failed')
+        .reduce((sum, w) => sum + w.amount, 0)
+    );
+  }, [withdrawals]);
+
+  const availableForWithdrawal = useMemo(() => {
+    return Math.max(0, roundCents(revenueStats.totalRevenue - withdrawnTotal));
+  }, [revenueStats.totalRevenue, withdrawnTotal]);
 
   const txnStats = useMemo(() => {
     const all = transactions ?? [];
@@ -74,12 +91,7 @@ export default function FinancePage() {
     return (transactions ?? []).filter((t) => t.status === statusFilter);
   }, [transactions, statusFilter]);
 
-  const availableForWithdrawal = useMemo(() => {
-    const completed = transactions?.filter((t) => t.status === 'completed') ?? [];
-    return completed.reduce((sum, t) => sum + t.amount, 0);
-  }, [transactions]);
-
-  const hasPendingWithdrawal = pendingWithdrawals && pendingWithdrawals.length > 0;
+  const hasPendingWithdrawal = !!(pendingWithdrawals && pendingWithdrawals.length > 0);
 
   async function handleRequestWithdrawal() {
     if (!org || !user) return;
@@ -115,12 +127,12 @@ export default function FinancePage() {
     <div className="space-y-8">
       <PageHeader
         title="Finance"
-        description="Revenue, transactions, and financial reports"
+        description="Net settled revenue, payouts, and transaction records"
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Total Revenue"
+          title="Net Settled Revenue"
           value={`${revenueStats.totalRevenue.toLocaleString()} ${CURRENCY}`}
           icon={Wallet}
         />
@@ -135,23 +147,26 @@ export default function FinancePage() {
           icon={Activity}
         />
         <StatCard
-          title="Active Renewals"
+          title="Active Memberships"
           value={revenueStats.outstandingRenewals}
           icon={RefreshCw}
         />
       </div>
 
-      {availableForWithdrawal > 0 && (
+      {revenueStats.totalRevenue > 0 && (
         <Card>
           <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Available for withdrawal</p>
-                <p className="text-2xl font-bold">{availableForWithdrawal.toLocaleString()} {CURRENCY}</p>
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-2xl font-bold tabular-nums">
+                  {availableForWithdrawal.toLocaleString()} {CURRENCY}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                  {withdrawnTotal > 0 ? `Total settled ${revenueStats.totalRevenue.toLocaleString()} ${CURRENCY} · Withdrawn/pending ${withdrawnTotal.toLocaleString()} ${CURRENCY} · ` : ''}
                   {availableForWithdrawal < MIN_WITHDRAWAL_AMOUNT
-                    ? `Minimum withdrawal amount is ${MIN_WITHDRAWAL_AMOUNT} ${CURRENCY}`
-                    : 'Withdrawals take 5 working days to process'}
+                    ? `Minimum withdrawal is ${MIN_WITHDRAWAL_AMOUNT} ${CURRENCY}`
+                    : 'Payouts process in 5 working days'}
                 </p>
               </div>
               <Button
@@ -164,8 +179,57 @@ export default function FinancePage() {
                 ) : (
                   <Banknote className="mr-2 size-4" />
                 )}
-                {hasPendingWithdrawal ? 'Withdrawal pending' : availableForWithdrawal < MIN_WITHDRAWAL_AMOUNT ? `Min. ${MIN_WITHDRAWAL_AMOUNT} ${CURRENCY}` : 'Request withdrawal'}
+                {hasPendingWithdrawal
+                  ? 'Withdrawal pending'
+                  : availableForWithdrawal < MIN_WITHDRAWAL_AMOUNT
+                    ? `Min. ${MIN_WITHDRAWAL_AMOUNT} ${CURRENCY}`
+                    : 'Request withdrawal'}
               </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {withdrawals && withdrawals.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Withdrawal History</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Bank</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Requested</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {withdrawals.map((w) => (
+                    <TableRow key={w.id}>
+                      <TableCell className="font-medium tabular-nums">
+                        {w.amount.toLocaleString()} {CURRENCY}
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {w.bankDetails?.bankName || '-'}
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={w.status === 'completed' ? 'default' : w.status === 'failed' ? 'destructive' : 'outline'}
+                          className={w.status === 'completed' ? 'bg-success text-success-foreground' : 'capitalize'}
+                        >
+                          {w.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground tabular-nums">
+                        {w.requestedAt?.toDate ? format(w.requestedAt.toDate(), 'MMM d, yyyy') : '-'}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
           </CardContent>
         </Card>
@@ -242,6 +306,7 @@ export default function FinancePage() {
                   <TableRow>
                     <TableHead>Type</TableHead>
                     <TableHead>Amount</TableHead>
+                    <TableHead>Net Org</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Method</TableHead>
                     <TableHead>Date</TableHead>
@@ -250,13 +315,14 @@ export default function FinancePage() {
                 <TableBody>
                   {filtered.map((txn) => (
                     <TableRow key={txn.id}>
-                      <TableCell>
-                        <Badge variant="secondary" className="text-xs capitalize">
-                          {txn.type}
-                        </Badge>
+                      <TableCell className="text-sm font-medium capitalize">
+                        {txn.type}
                       </TableCell>
-                      <TableCell className="font-medium">
+                      <TableCell className="font-medium tabular-nums">
                         {txn.amount.toLocaleString()} {CURRENCY}
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground tabular-nums">
+                        {txn.type === 'subscription' ? '-' : `${(txn.orgReceives ?? txn.amount).toLocaleString()} ${CURRENCY}`}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -271,7 +337,7 @@ export default function FinancePage() {
                             txn.status === 'completed'
                               ? 'bg-success text-success-foreground'
                               : txn.status === 'pending'
-                                ? 'bg-warning/10 text-warning'
+                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
                                 : undefined
                           }
                         >
@@ -281,7 +347,7 @@ export default function FinancePage() {
                       <TableCell className="text-sm text-muted-foreground capitalize">
                         {txn.paymentMethod === 'pesapal_card' ? 'Card' : txn.paymentMethod}
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
+                      <TableCell className="text-sm text-muted-foreground tabular-nums">
                         {txn.createdAt?.toDate
                           ? format(txn.createdAt.toDate(), 'MMM d, yyyy')
                           : '-'}
@@ -293,7 +359,7 @@ export default function FinancePage() {
             </div>
           )}
 
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground tabular-nums">
             Showing {filtered.length} of {transactions?.length ?? 0} transactions
           </p>
         </CardContent>

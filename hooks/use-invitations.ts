@@ -40,11 +40,15 @@ export function useAcceptInvitation() {
 
       // 3. Add real UID to adminIds on org doc
       await updateDocument(orgPath, { adminIds: arrayUnion(userUid) });
+
+      // 4. Ensure invited user has org_admin capability
+      await updateDocument(`${COLLECTIONS.USERS}/${userUid}`, { type: 'org_admin' }).catch(() => {});
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['invitations'] });
       queryClient.invalidateQueries({ queryKey: ['organizations'] });
       queryClient.invalidateQueries({ queryKey: ['orgAdmins'] });
+      queryClient.invalidateQueries({ queryKey: ['user', variables.userUid] });
     },
   });
 }

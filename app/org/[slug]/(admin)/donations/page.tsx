@@ -7,8 +7,9 @@ import { PageHeader } from '@/components/shared/page-header';
 import { DonationTable } from '@/components/donations/donation-table';
 import { ManualDonationForm } from '@/components/donations/manual-donation-form';
 import { useDonations } from '@/hooks/use-donations';
+import { useTransactions } from '@/hooks/use-transactions';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
-import { useRequestWithdrawal, usePendingWithdrawals } from '@/hooks/use-withdrawals';
+import { useRequestWithdrawal, usePendingWithdrawals, useWithdrawals } from '@/hooks/use-withdrawals';
 import { CURRENCY, MIN_WITHDRAWAL_AMOUNT } from '@/lib/constants';
 import { useAuthStore } from '@/store/auth-store';
 import { Button } from '@/components/ui/button';
@@ -16,32 +17,44 @@ import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { Timestamp } from 'firebase/firestore';
 
+function roundCents(n: number): number {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
 export default function DonationsPage() {
   const { slug } = useParams<{ slug: string }>();
   const { data: org } = useOrganizationBySlug(slug);
-  const { data: donations, isLoading } = useDonations(org?.id ?? '');
+  const orgId = org?.id ?? '';
+  const { data: donations, isLoading } = useDonations(orgId);
+  const { data: transactions } = useTransactions(orgId);
+  const { data: withdrawals } = useWithdrawals(orgId);
+  const { data: pendingWithdrawals } = usePendingWithdrawals(orgId);
   const { user } = useAuthStore();
-  const requestWithdrawal = useRequestWithdrawal(org?.id ?? '');
-  const { data: pendingWithdrawals } = usePendingWithdrawals(org?.id ?? '');
+  const requestWithdrawal = useRequestWithdrawal(orgId);
 
   const activeDonations = useMemo(() => donations?.filter((d) => d.status === 'active') ?? [], [donations]);
   const pendingCount = useMemo(() => donations?.filter((d) => d.status === 'pending').length ?? 0, [donations]);
   const failedCount = useMemo(() => donations?.filter((d) => d.status === 'failed').length ?? 0, [donations]);
   const pendingTotal = useMemo(
-    () => donations?.filter((d) => d.status === 'pending').reduce((s, d) => s + d.amount, 0) ?? 0,
+    () => roundCents(donations?.filter((d) => d.status === 'pending').reduce((s, d) => s + d.amount, 0) ?? 0),
     [donations]
   );
   const failedTotal = useMemo(
-    () => donations?.filter((d) => d.status === 'failed').reduce((s, d) => s + d.amount, 0) ?? 0,
+    () => roundCents(donations?.filter((d) => d.status === 'failed').reduce((s, d) => s + d.amount, 0) ?? 0),
     [donations]
   );
 
-  const activeTotal = useMemo(
-    () => donations?.filter((d) => d.status === 'active').reduce((s, d) => s + d.amount, 0) ?? 0,
-    [donations]
-  );
+  const availableForWithdrawal = useMemo(() => {
+    const netRevenue = (transactions ?? [])
+      .filter((t) => t.status === 'completed' && t.type !== 'subscription')
+      .reduce((sum, t) => sum + (t.orgReceives ?? t.amount), 0);
+    const withdrawn = (withdrawals ?? [])
+      .filter((w) => w.status !== 'failed')
+      .reduce((sum, w) => sum + w.amount, 0);
+    return Math.max(0, roundCents(netRevenue - withdrawn));
+  }, [transactions, withdrawals]);
 
-  const hasPendingWithdrawal = pendingWithdrawals && pendingWithdrawals.length > 0;
+  const hasPendingWithdrawal = !!(pendingWithdrawals && pendingWithdrawals.length > 0);
 
   async function handleRequestWithdrawal() {
     if (!org || !user) return;
@@ -49,14 +62,14 @@ export default function DonationsPage() {
       toast.error('Please add your bank details in Settings before requesting a withdrawal.');
       return;
     }
-    if (activeTotal < MIN_WITHDRAWAL_AMOUNT) {
+    if (availableForWithdrawal < MIN_WITHDRAWAL_AMOUNT) {
       toast.error(`Minimum withdrawal amount is ${MIN_WITHDRAWAL_AMOUNT} ${CURRENCY}.`);
       return;
     }
     try {
       await requestWithdrawal.mutateAsync({
         orgId: org.id,
-        amount: activeTotal,
+        amount: availableForWithdrawal,
         requestedBy: user.uid,
         requestedAt: Timestamp.now(),
         bankDetails: {
@@ -78,19 +91,19 @@ export default function DonationsPage() {
       <PageHeader
         title="Donations"
         description="Track and manage all donations received"
-        action={<ManualDonationForm orgId={org?.id ?? ''} slug={slug} />}
+        action={<ManualDonationForm orgId={orgId} slug={slug} />}
       />
       {(pendingCount > 0 || failedCount > 0) && (
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           {pendingCount > 0 && (
-            <div className="rounded-lg border bg-card px-4 py-3">
+            <div className="rounded-lg border bg-card px-4 py-3 tabular-nums">
               <p className="text-xs text-muted-foreground">Pending</p>
-              <p className="text-lg font-semibold text-warning">{pendingCount} donations</p>
+              <p className="text-lg font-semibold text-amber-600 dark:text-amber-400">{pendingCount} donations</p>
               <p className="text-xs text-muted-foreground">{pendingTotal.toLocaleString()} {CURRENCY}</p>
             </div>
           )}
           {failedCount > 0 && (
-            <div className="rounded-lg border bg-card px-4 py-3">
+            <div className="rounded-lg border bg-card px-4 py-3 tabular-nums">
               <p className="text-xs text-muted-foreground">Failed</p>
               <p className="text-lg font-semibold text-destructive">{failedCount} donations</p>
               <p className="text-xs text-muted-foreground">{failedTotal.toLocaleString()} {CURRENCY}</p>
@@ -98,22 +111,22 @@ export default function DonationsPage() {
           )}
         </div>
       )}
-      {activeTotal > 0 && (
+      {availableForWithdrawal > 0 && (
         <Card>
           <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Available for withdrawal</p>
-                <p className="text-2xl font-bold">{activeTotal.toLocaleString()} {CURRENCY}</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {activeTotal < MIN_WITHDRAWAL_AMOUNT
+                <p className="text-sm text-muted-foreground">Available organization payout balance</p>
+                <p className="text-2xl font-bold tabular-nums">{availableForWithdrawal.toLocaleString()} {CURRENCY}</p>
+                <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                  {availableForWithdrawal < MIN_WITHDRAWAL_AMOUNT
                     ? `Minimum withdrawal amount is ${MIN_WITHDRAWAL_AMOUNT} ${CURRENCY}`
                     : 'Withdrawals take 5 working days to process'}
                 </p>
               </div>
               <Button
                 onClick={handleRequestWithdrawal}
-                disabled={requestWithdrawal.isPending || hasPendingWithdrawal || activeTotal < MIN_WITHDRAWAL_AMOUNT}
+                disabled={requestWithdrawal.isPending || hasPendingWithdrawal || availableForWithdrawal < MIN_WITHDRAWAL_AMOUNT}
                 className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {requestWithdrawal.isPending ? (
@@ -121,7 +134,7 @@ export default function DonationsPage() {
                 ) : (
                   <Banknote className="mr-2 size-4" />
                 )}
-                {hasPendingWithdrawal ? 'Withdrawal pending' : activeTotal < MIN_WITHDRAWAL_AMOUNT ? `Min. ${MIN_WITHDRAWAL_AMOUNT} ${CURRENCY}` : 'Request withdrawal'}
+                {hasPendingWithdrawal ? 'Withdrawal pending' : availableForWithdrawal < MIN_WITHDRAWAL_AMOUNT ? `Min. ${MIN_WITHDRAWAL_AMOUNT} ${CURRENCY}` : 'Request withdrawal'}
               </Button>
             </div>
           </CardContent>

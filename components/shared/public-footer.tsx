@@ -8,15 +8,14 @@ export function PublicFooter() {
           <div>
             <p className="text-sm font-semibold">Quorum</p>
             <p className="text-xs text-muted-foreground">
-              &copy; {new Date().getFullYear()} Quorum All rights reserved.
+              &copy; {new Date().getFullYear()} Quorum. All rights reserved.
             </p>
           </div>
-          <div className="flex gap-6 text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-6 text-sm text-muted-foreground">
             <Link href="/pricing" className="transition-colors hover:text-foreground">Pricing</Link>
             <Link href="/terms" className="transition-colors hover:text-foreground">Terms</Link>
             <Link href="/privacy" className="transition-colors hover:text-foreground">Privacy</Link>
-            <Link href="/" className="transition-colors hover:text-foreground">quorum.app</Link>
-            <span className="transition-colors hover:text-foreground cursor-default">quorum.org</span>
+            <Link href="/auth/signup" className="transition-colors hover:text-foreground">Get started</Link>
           </div>
         </div>
       </div>

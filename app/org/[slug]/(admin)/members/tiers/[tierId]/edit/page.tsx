@@ -87,6 +87,7 @@ export default function EditTierPage() {
           onCancel={() => router.push(`/org/${slug}/members`)}
           submitLabel="Save changes"
           submittingLabel="Saving..."
+          plan={org?.subscriptionPlan ?? 'starter'}
           defaultValues={{
             name: tier.name,
             description: tier.description,

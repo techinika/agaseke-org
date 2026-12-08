@@ -1,4 +1,16 @@
-import { Env, generateCorrelationId, jsonResp, errorResp, getFirebaseAccessToken, firestoreGet, firestoreQuery, firestoreUpdate, firestoreIncrementField } from './helpers';
+import {
+  Env,
+  generateCorrelationId,
+  getCorsOrigin,
+  getProjectId,
+  jsonResp,
+  errorResp,
+  getFirebaseAccessToken,
+  firestoreGet,
+  firestoreQuery,
+  firestoreUpdate,
+  firestoreIncrementField,
+} from './helpers';
 import { initiatePayment as pesapalInitiate, verifyTransaction as pesapalVerify } from './pesapal';
 
 export default {
@@ -11,13 +23,17 @@ export default {
       return new Response(null, {
         status: 204,
         headers: {
-          'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
+          'Access-Control-Allow-Origin': getCorsOrigin(request, env),
           'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
+          'Access-Control-Allow-Headers': 'Content-Type, X-API-Key, Authorization',
+          'Vary': 'Origin',
         },
       });
     }
 
+    if (method === 'GET' && path === '/health') {
+      return jsonResp({ status: 'ok', worker: 'quorum-payments' }, 200, env, request);
+    }
     if (method === 'POST' && path === '/initiate') {
       return handleInitiate(request, env);
     }
@@ -31,22 +47,31 @@ export default {
       return handleReconcile(request, env);
     }
 
-    return errorResp('Not found', 404, env);
+    return errorResp('Not found', 404, env, request);
   },
 };
 
 function verifyApiKey(request: Request, env: Env): boolean {
   const apiKey = request.headers.get('X-API-Key');
-  return apiKey === env.API_KEY;
+  return !!env.API_KEY && apiKey === env.API_KEY;
+}
+
+function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 async function handleInitiate(request: Request, env: Env): Promise<Response> {
   const cid = generateCorrelationId('qi');
   try {
-    if (!verifyApiKey(request, env)) return errorResp('Unauthorized', 401, env);
+    if (!verifyApiKey(request, env)) return errorResp('Unauthorized', 401, env, request);
 
     const body = await request.json();
-    const { depositId, amount, returnUrl, reason, email, name, slug, orgName } = body as {
+    const { depositId, amount, returnUrl, reason, email, name, orgName } = body as {
       depositId: string;
       amount: number;
       returnUrl: string;
@@ -57,18 +82,18 @@ async function handleInitiate(request: Request, env: Env): Promise<Response> {
       orgName?: string;
     };
 
-    if (!depositId || !amount || !returnUrl) {
-      return errorResp('Missing required fields: depositId, amount, returnUrl', 400, env);
+    if (!depositId || typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || !returnUrl || !isSafeHttpUrl(returnUrl)) {
+      return errorResp('Missing or invalid fields: depositId, positive amount, valid returnUrl', 400, env, request);
     }
 
     const notificationId = env.PESAPAL_IPN_URL_ID;
     if (!notificationId) {
-      return errorResp('PESAPAL_IPN_URL_ID not configured', 500, env);
+      return errorResp('PESAPAL_IPN_URL_ID not configured', 500, env, request);
     }
 
     const result = await pesapalInitiate(env.PESAPAL_BASE_URL, env.PESAPAL_CONSUMER_KEY, env.PESAPAL_CONSUMER_SECRET, {
       id: depositId,
-      amount,
+      amount: Math.round(amount * 100) / 100,
       currency: 'USD',
       description: reason || `Payment to ${orgName || 'Quorum'}`,
       callbackUrl: returnUrl,
@@ -81,14 +106,31 @@ async function handleInitiate(request: Request, env: Env): Promise<Response> {
     });
 
     const accessToken = await getFirebaseAccessToken(env.FIREBASE_ADMIN_CLIENT_EMAIL, env.FIREBASE_ADMIN_PRIVATE_KEY);
-    const projectId = env.FIREBASE_ADMIN_CLIENT_EMAIL.split('@')[1]?.replace('.gserviceaccount.com', '') || '';
-    await firestoreUpdate('transactions', depositId, { orderTrackingId: result.order_tracking_id }, accessToken, projectId);
+    const projectId = getProjectId(env);
+
+    // Transactions use auto-generated Firestore IDs with depositId stored as a field
+    const matchingTxs = await firestoreQuery('transactions', 'depositId', depositId, accessToken, projectId);
+    if (matchingTxs.length > 0) {
+      await Promise.all(
+        matchingTxs.map((tx) =>
+          firestoreUpdate('transactions', tx.id, { orderTrackingId: result.order_tracking_id }, accessToken, projectId)
+        )
+      );
+    } else {
+      const directTx = await firestoreGet('transactions', depositId, accessToken, projectId);
+      if (directTx) {
+        await firestoreUpdate('transactions', depositId, { orderTrackingId: result.order_tracking_id }, accessToken, projectId);
+      } else {
+        console.warn(`[${cid}] No transaction found for depositId=${depositId} when saving orderTrackingId`);
+      }
+    }
+
     console.log(`[${cid}] stored orderTrackingId=${result.order_tracking_id} for depositId=${depositId}`);
 
-    return jsonResp({ redirectUrl: result.redirect_url, orderTrackingId: result.order_tracking_id }, 200, env);
+    return jsonResp({ redirectUrl: result.redirect_url, orderTrackingId: result.order_tracking_id }, 200, env, request);
   } catch (err) {
     console.error(`[${cid}] initiate error`, err);
-    return errorResp(err instanceof Error ? err.message : 'Payment initiation failed', 500, env);
+    return errorResp(err instanceof Error ? err.message : 'Payment initiation failed', 500, env, request);
   }
 }
 
@@ -103,74 +145,74 @@ async function handleWebhook(request: Request, env: Env): Promise<Response> {
     };
 
     if (!OrderTrackingId || !OrderMerchantReference) {
-      return errorResp('Missing OrderTrackingId or OrderMerchantReference', 400, env);
+      return errorResp('Missing OrderTrackingId or OrderMerchantReference', 400, env, request);
     }
 
     if (OrderNotificationType !== 'IPNCHANGE') {
-      return jsonResp({ status: 'ignored', message: `Notification type ${OrderNotificationType} not processed` }, 200, env);
+      return jsonResp({ status: 'ignored', message: `Notification type ${OrderNotificationType} not processed` }, 200, env, request);
     }
 
     const tx = await pesapalVerify(env.PESAPAL_BASE_URL, env.PESAPAL_CONSUMER_KEY, env.PESAPAL_CONSUMER_SECRET, OrderTrackingId);
 
     const accessToken = await getFirebaseAccessToken(env.FIREBASE_ADMIN_CLIENT_EMAIL, env.FIREBASE_ADMIN_PRIVATE_KEY);
-    const projectId = env.FIREBASE_ADMIN_CLIENT_EMAIL.split('@')[1]?.replace('.gserviceaccount.com', '') || '';
+    const projectId = getProjectId(env);
 
     if (tx.status_code === 1) {
       await processCompleted(OrderMerchantReference, env, accessToken, projectId, cid);
-      return jsonResp({ orderNotificationType: 'IPNCHANGE', orderTrackingId: OrderTrackingId, orderMerchantReference: OrderMerchantReference, status: 200 }, 200, env);
+      return jsonResp({ orderNotificationType: 'IPNCHANGE', orderTrackingId: OrderTrackingId, orderMerchantReference: OrderMerchantReference, status: 200 }, 200, env, request);
     }
 
     if (tx.status_code === 2) {
       await processFailed(OrderMerchantReference, tx.description || 'Payment failed', env, accessToken, projectId, cid);
-      return jsonResp({ orderNotificationType: 'IPNCHANGE', orderTrackingId: OrderTrackingId, orderMerchantReference: OrderMerchantReference, status: 200 }, 200, env);
+      return jsonResp({ orderNotificationType: 'IPNCHANGE', orderTrackingId: OrderTrackingId, orderMerchantReference: OrderMerchantReference, status: 200 }, 200, env, request);
     }
 
-    return jsonResp({ orderNotificationType: 'IPNCHANGE', orderTrackingId: OrderTrackingId, orderMerchantReference: OrderMerchantReference, status: 200 }, 200, env);
+    return jsonResp({ orderNotificationType: 'IPNCHANGE', orderTrackingId: OrderTrackingId, orderMerchantReference: OrderMerchantReference, status: 200 }, 200, env, request);
   } catch (err) {
     console.error(`[${cid}] webhook error`, err);
-    return errorResp('Webhook processing failed', 500, env);
+    return errorResp('Webhook processing failed', 500, env, request);
   }
 }
 
 async function handleFinalize(request: Request, env: Env): Promise<Response> {
   const cid = generateCorrelationId('pf');
   try {
-    if (!verifyApiKey(request, env)) return errorResp('Unauthorized', 401, env);
+    if (!verifyApiKey(request, env)) return errorResp('Unauthorized', 401, env, request);
 
     const body = await request.json();
     const { depositId } = body as { depositId: string };
 
-    if (!depositId) return errorResp('Missing depositId', 400, env);
+    if (!depositId) return errorResp('Missing depositId', 400, env, request);
 
     const accessToken = await getFirebaseAccessToken(env.FIREBASE_ADMIN_CLIENT_EMAIL, env.FIREBASE_ADMIN_PRIVATE_KEY);
-    const projectId = env.FIREBASE_ADMIN_CLIENT_EMAIL.split('@')[1]?.replace('.gserviceaccount.com', '') || '';
+    const projectId = getProjectId(env);
 
     const txs = await firestoreQuery('transactions', 'depositId', depositId, accessToken, projectId);
-    if (!txs.length) return jsonResp({ status: 'not_found' }, 200, env);
+    if (!txs.length) return jsonResp({ status: 'not_found' }, 200, env, request);
 
     const tx = txs[0];
-    if (tx.status === 'completed') return jsonResp({ status: 'completed' }, 200, env);
-    if (tx.status === 'failed') return jsonResp({ status: 'failed', failureReason: tx.failureReason || 'Payment was declined.' }, 200, env);
+    if (tx.status === 'completed') return jsonResp({ status: 'completed' }, 200, env, request);
+    if (tx.status === 'failed') return jsonResp({ status: 'failed', failureReason: tx.failureReason || 'Payment was declined.' }, 200, env, request);
 
     const trackingId = tx.orderTrackingId as string | undefined;
-    if (!trackingId) return jsonResp({ status: 'processing', message: 'Payment is still being processed.' }, 200, env);
+    if (!trackingId) return jsonResp({ status: 'processing', message: 'Payment is still being processed.' }, 200, env, request);
 
     const pesapalTx = await pesapalVerify(env.PESAPAL_BASE_URL, env.PESAPAL_CONSUMER_KEY, env.PESAPAL_CONSUMER_SECRET, trackingId);
 
     if (pesapalTx.status_code === 1) {
       await processCompleted(depositId, env, accessToken, projectId, cid);
-      return jsonResp({ status: 'completed' }, 200, env);
+      return jsonResp({ status: 'completed' }, 200, env, request);
     }
 
     if (pesapalTx.status_code === 2) {
       await processFailed(depositId, pesapalTx.description || 'Payment failed', env, accessToken, projectId, cid);
-      return jsonResp({ status: 'failed', failureReason: pesapalTx.description }, 200, env);
+      return jsonResp({ status: 'failed', failureReason: pesapalTx.description }, 200, env, request);
     }
 
-    return jsonResp({ status: 'processing', message: 'Payment is still being processed.' }, 200, env);
+    return jsonResp({ status: 'processing', message: 'Payment is still being processed.' }, 200, env, request);
   } catch (err) {
     console.error(`[${cid}] finalize error`, err);
-    return jsonResp({ status: 'processing', message: 'Could not verify payment status yet.' }, 200, env);
+    return jsonResp({ status: 'processing', message: 'Could not verify payment status yet.' }, 200, env, request);
   }
 }
 
@@ -179,11 +221,11 @@ async function handleReconcile(request: Request, env: Env): Promise<Response> {
   try {
     const authHeader = request.headers.get('Authorization');
     if (!env.CRON_SECRET || authHeader !== `Bearer ${env.CRON_SECRET}`) {
-      return errorResp('Unauthorized', 401, env);
+      return errorResp('Unauthorized', 401, env, request);
     }
 
     const accessToken = await getFirebaseAccessToken(env.FIREBASE_ADMIN_CLIENT_EMAIL, env.FIREBASE_ADMIN_PRIVATE_KEY);
-    const projectId = env.FIREBASE_ADMIN_CLIENT_EMAIL.split('@')[1]?.replace('.gserviceaccount.com', '') || '';
+    const projectId = getProjectId(env);
 
     const pendingTxs = await firestoreQuery('transactions', 'status', 'pending', accessToken, projectId);
     const results = { checked: 0, completed: 0, failed: 0, skipped: 0, errors: 0 };
@@ -191,7 +233,10 @@ async function handleReconcile(request: Request, env: Env): Promise<Response> {
     for (const tx of pendingTxs) {
       const depositId = tx.depositId as string | undefined;
       const trackingId = tx.orderTrackingId as string | undefined;
-      if (!depositId || !trackingId) { results.skipped++; continue; }
+      if (!depositId || !trackingId) {
+        results.skipped++;
+        continue;
+      }
 
       try {
         const pesapalTx = await pesapalVerify(env.PESAPAL_BASE_URL, env.PESAPAL_CONSUMER_KEY, env.PESAPAL_CONSUMER_SECRET, trackingId);
@@ -206,15 +251,16 @@ async function handleReconcile(request: Request, env: Env): Promise<Response> {
         } else {
           results.skipped++;
         }
-      } catch {
+      } catch (err) {
+        console.error(`[${cid}] reconcile failed for depositId=${depositId}`, err);
         results.errors++;
       }
     }
 
-    return jsonResp(results, 200, env);
+    return jsonResp(results, 200, env, request);
   } catch (err) {
     console.error(`[${cid}] reconcile error`, err);
-    return errorResp('Reconciliation failed', 500, env);
+    return errorResp('Reconciliation failed', 500, env, request);
   }
 }
 
@@ -252,7 +298,7 @@ async function processCompleted(depositId: string, env: Env, accessToken: string
           to: donation.donorEmail as string,
           orgId: orgId as string,
           type: 'donation',
-          amount: donation.amount as number,
+          amount: (donation.amount as number) || (tx.amount as number) || 0,
           name: donation.donorName as string | undefined,
           description: donation.campaignName as string | undefined,
           transactionId: donation.id as string,
@@ -280,14 +326,27 @@ async function processCompleted(depositId: string, env: Env, accessToken: string
           );
         }
 
-        const user = await firestoreGet('users', membership.userId as string, accessToken, projectId);
+        const [user, tier] = await Promise.all([
+          membership.userId ? firestoreGet('users', membership.userId as string, accessToken, projectId) : Promise.resolve(null),
+          membership.orgId && membership.tierId && !membership.tierName
+            ? firestoreGet(`organizations/${membership.orgId}/tiers`, membership.tierId as string, accessToken, projectId)
+            : Promise.resolve(null),
+        ]);
+
+        const resolvedAmount =
+          (membership.amount as number | undefined) ||
+          (tx.amount as number | undefined) ||
+          (tier?.price as number | undefined) ||
+          0;
+        const resolvedTierName = (membership.tierName as string | undefined) || (tier?.name as string | undefined);
+
         await sendEmailSafe(env, {
           to: user?.email as string,
           orgId: membership.orgId as string,
           type: 'membership',
-          amount: (membership.amount as number) || 0,
+          amount: resolvedAmount,
           name: user?.displayName as string | undefined,
-          description: membership.tierName as string | undefined,
+          description: resolvedTierName,
           transactionId: membership.id as string,
           cid,
         });
@@ -319,13 +378,13 @@ async function processFailed(depositId: string, reason: string, env: Env, access
         if (donation.status === 'failed' || donation.status === 'active') continue;
         await firestoreUpdate('donations', donation.id, { status: 'failed' }, accessToken, projectId);
 
-        const user = await firestoreGet('users', donation.userId as string, accessToken, projectId);
+        const user = donation.userId ? await firestoreGet('users', donation.userId as string, accessToken, projectId) : null;
         await sendFailedEmailSafe(env, {
-          to: user?.email as string || donation.donorEmail as string,
+          to: (user?.email as string) || (donation.donorEmail as string),
           orgId: donation.orgId as string,
           type: 'donation',
-          amount: donation.amount as number,
-          name: user?.displayName as string || donation.donorName as string,
+          amount: (donation.amount as number) || (tx.amount as number) || 0,
+          name: (user?.displayName as string) || (donation.donorName as string),
           reason,
           cid,
         });
@@ -348,12 +407,12 @@ async function processFailed(depositId: string, reason: string, env: Env, access
           );
         }
 
-        const user = await firestoreGet('users', membership.userId as string, accessToken, projectId);
+        const user = membership.userId ? await firestoreGet('users', membership.userId as string, accessToken, projectId) : null;
         await sendFailedEmailSafe(env, {
           to: user?.email as string,
           orgId: membership.orgId as string,
           type: 'membership',
-          amount: (membership.amount as number) || 0,
+          amount: (membership.amount as number) || (tx.amount as number) || 0,
           name: user?.displayName as string,
           reason,
           cid,
@@ -367,9 +426,8 @@ async function processFailed(depositId: string, reason: string, env: Env, access
   }
 }
 
-
 async function sendEmailSafe(env: Env, params: { to?: string; orgId: string; type: string; amount: number; name?: string; description?: string; transactionId: string; cid: string }): Promise<void> {
-  if (!params.to || !env.QUORUM_COMM_URL || !env.API_KEY) return;
+  if (!params.to || !env.QUORUM_COMM_URL || !env.API_KEY || params.amount <= 0) return;
   try {
     const res = await fetch(`${env.QUORUM_COMM_URL}/send-confirmation`, {
       method: 'POST',
@@ -393,7 +451,7 @@ async function sendEmailSafe(env: Env, params: { to?: string; orgId: string; typ
 }
 
 async function sendFailedEmailSafe(env: Env, params: { to?: string; orgId: string; type: string; amount: number; name?: string; reason: string; cid: string }): Promise<void> {
-  if (!params.to || !env.QUORUM_COMM_URL || !env.API_KEY) return;
+  if (!params.to || !env.QUORUM_COMM_URL || !env.API_KEY || params.amount <= 0) return;
   try {
     const res = await fetch(`${env.QUORUM_COMM_URL}/send-failure`, {
       method: 'POST',

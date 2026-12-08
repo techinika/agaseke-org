@@ -10,7 +10,7 @@ import { MessageBubble } from './message-bubble';
 import { Room, ChatMessage } from '@/types/room';
 import { useAuthStore } from '@/store/auth-store';
 import { WORKERS } from '@/lib/workers';
-import { encryptMessage, decryptMessage } from '@/lib/encryption';
+import { encryptMessage, decryptMessage, ROOM_SHARED_KEY_SCOPE } from '@/lib/encryption';
 
 interface ChatViewProps {
   room: Room | null;
@@ -61,12 +61,19 @@ export function ChatView({
     let cancelled = false;
     for (const msg of messages) {
       if (msg.content && !decryptedRef.current.has(msg.id)) {
-        decryptMessage(msg.content, room.id, user.uid).then((decrypted) => {
+        (async () => {
+          let decrypted = await decryptMessage(msg.content, room.id, ROOM_SHARED_KEY_SCOPE);
+          if (decrypted === msg.content && msg.senderId) {
+            decrypted = await decryptMessage(msg.content, room.id, msg.senderId);
+          }
+          if (decrypted === msg.content && user.uid !== msg.senderId) {
+            decrypted = await decryptMessage(msg.content, room.id, user.uid);
+          }
           if (!cancelled) {
             decryptedRef.current.add(msg.id);
             setDecryptedMessages((prev) => ({ ...prev, [msg.id]: decrypted }));
           }
-        });
+        })();
       }
     }
     return () => { cancelled = true; };
@@ -104,7 +111,7 @@ export function ChatView({
       setIsUploading(false);
     }
 
-    const encrypted = trimmed ? await encryptMessage(trimmed, room.id, user.uid) : '';
+    const encrypted = trimmed ? await encryptMessage(trimmed, room.id, ROOM_SHARED_KEY_SCOPE) : '';
 
     setInput('');
     setPendingImage(null);

@@ -16,7 +16,20 @@ function escapeAttr(str: string): string {
   return str.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-function sanitizeBrandColor(color: string): string {
+export function sanitizeHttpUrl(url?: string): string | undefined {
+  if (!url) return undefined;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function sanitizeBrandColor(color: string): string {
   if (/^#[0-9a-fA-F]{3,8}$/.test(color)) return color;
   return DEFAULT_BRAND_COLOR;
 }
@@ -32,18 +45,21 @@ export function emailLayout(
     contactEmail?: string;
     contactPhone?: string;
     footerText?: string;
+    appUrl?: string;
   } = {}
 ): string {
   const previewText = options.previewText || '';
   const brand = sanitizeBrandColor(options.brandColor || DEFAULT_BRAND_COLOR);
   const orgName = options.orgName ? escapeHtml(options.orgName) : 'Quorum';
-  const websiteUrl = options.websiteUrl ? escapeHtml(options.websiteUrl) : '';
+  const safeWebsiteUrl = sanitizeHttpUrl(options.websiteUrl);
+  const safeLogoUrl = sanitizeHttpUrl(options.orgLogoURL);
+  const safeAppUrl = sanitizeHttpUrl(options.appUrl) || 'https://quorum-org-app.vercel.app';
   const contactEmail = options.contactEmail ? escapeHtml(options.contactEmail) : '';
   const contactPhone = options.contactPhone ? escapeHtml(options.contactPhone) : '';
   const footerText = options.footerText ? escapeHtml(options.footerText) : '';
 
   const orgContactParts: string[] = [];
-  if (websiteUrl) orgContactParts.push(`<a href="${escapeAttr(options.websiteUrl || '')}" style="color: ${brand}; text-decoration: underline;">${websiteUrl}</a>`);
+  if (safeWebsiteUrl) orgContactParts.push(`<a href="${escapeAttr(safeWebsiteUrl)}" style="color: ${brand}; text-decoration: underline;">${escapeHtml(safeWebsiteUrl)}</a>`);
   if (contactEmail) orgContactParts.push(`<a href="mailto:${escapeAttr(options.contactEmail || '')}" style="color: ${brand}; text-decoration: underline;">${contactEmail}</a>`);
   if (contactPhone) orgContactParts.push(contactPhone);
 
@@ -82,8 +98,8 @@ export function emailLayout(
           <!-- Header -->
           <tr>
             <td style="padding: 0 0 24px 0; text-align: center;">
-              ${options.orgLogoURL
-                ? `<img src="${escapeAttr(options.orgLogoURL)}" alt="${orgName}" style="height: 40px; width: auto; border: 0; display: inline-block; outline: none;" />`
+              ${safeLogoUrl
+                ? `<img src="${escapeAttr(safeLogoUrl)}" alt="${orgName}" style="height: 40px; width: auto; border: 0; display: inline-block; outline: none;" />`
                 : `<div style="font-size: 20px; font-weight: 700; color: ${brand}; letter-spacing: -0.02em;">${orgName}</div>`
               }
             </td>
@@ -106,7 +122,7 @@ export function emailLayout(
               ${customFooterHtml}
               ${orgFooterHtml}
               <p style="margin: 0 0 4px; font-size: 12px; color: ${TEXT_SECONDARY}; line-height: 1.5;">
-                Powered by <a href="https://quorum-org-app.vercel.app" style="color: ${brand}; text-decoration: underline;">Quorum</a>
+                Powered by <a href="${escapeAttr(safeAppUrl)}" style="color: ${brand}; text-decoration: underline;">Quorum</a>
               </p>
               <p style="margin: 0; font-size: 11px; color: ${TEXT_SECONDARY}; line-height: 1.5;">
                 &copy; ${new Date().getFullYear()} ${orgName}. All rights reserved.

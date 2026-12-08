@@ -1,4 +1,4 @@
-import { emailLayout } from './layout';
+import { emailLayout, sanitizeBrandColor, sanitizeHttpUrl } from './layout';
 
 function escapeHtml(str: string): string {
   return str
@@ -7,6 +7,10 @@ function escapeHtml(str: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function escapeAttr(str: string): string {
+  return str.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 export function paymentConfirmationTemplate(params: {
@@ -24,6 +28,7 @@ export function paymentConfirmationTemplate(params: {
   contactEmail?: string;
   contactPhone?: string;
   footerText?: string;
+  appUrl?: string;
 }): string {
   const isDonation = params.type === 'donation';
   const orgName = escapeHtml(params.orgName);
@@ -40,7 +45,7 @@ export function paymentConfirmationTemplate(params: {
         Payment ${isDonation ? 'Received' : 'Confirmed'}!
       </h1>
       <p style="margin: 0; font-size: 14px; color: #71717a;">
-        Thank you for your ${isDonation ? 'donation to' : 'membership with'} ${orgName}
+        Hi ${recipientName}, thank you for your ${isDonation ? 'donation to' : 'membership with'} ${orgName}
       </p>
     </div>
 
@@ -101,6 +106,7 @@ export function paymentConfirmationTemplate(params: {
     contactEmail: params.contactEmail,
     contactPhone: params.contactPhone,
     footerText: params.footerText,
+    appUrl: params.appUrl,
   });
 }
 
@@ -119,10 +125,13 @@ export function paymentFailedTemplate(params: {
   contactEmail?: string;
   contactPhone?: string;
   footerText?: string;
+  appUrl?: string;
 }): string {
-  const brand = params.brandColor || '#FF0000';
+  const brand = sanitizeBrandColor(params.brandColor || '#FF0000');
   const orgName = escapeHtml(params.orgName);
+  const recipientName = escapeHtml(params.recipientName);
   const failureReason = params.failureReason ? escapeHtml(params.failureReason) : undefined;
+  const safeRetryUrl = sanitizeHttpUrl(params.retryUrl);
 
   const content = `
     <div style="text-align: center; margin-bottom: 24px;">
@@ -133,7 +142,7 @@ export function paymentFailedTemplate(params: {
         Payment Failed
       </h1>
       <p style="margin: 0; font-size: 14px; color: #71717a;">
-        Your ${params.type === 'donation' ? 'donation to' : 'membership payment for'} ${orgName} could not be processed
+        Hi ${recipientName}, your ${params.type === 'donation' ? 'donation to' : 'membership payment for'} ${orgName} could not be processed
       </p>
     </div>
 
@@ -176,9 +185,9 @@ export function paymentFailedTemplate(params: {
       }
     </p>
 
-    ${params.retryUrl ? `
+    ${safeRetryUrl ? `
     <div style="text-align: center;">
-      <a href="${params.retryUrl}" style="display: inline-block; background-color: ${brand}; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 32px; border-radius: 8px;">
+      <a href="${escapeAttr(safeRetryUrl)}" style="display: inline-block; background-color: ${brand}; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 32px; border-radius: 8px;">
         Try Again
       </a>
     </div>
@@ -194,6 +203,7 @@ export function paymentFailedTemplate(params: {
     contactEmail: params.contactEmail,
     contactPhone: params.contactPhone,
     footerText: params.footerText,
+    appUrl: params.appUrl,
   });
 }
 
@@ -211,9 +221,12 @@ export function paymentReminderTemplate(params: {
   contactEmail?: string;
   contactPhone?: string;
   footerText?: string;
+  appUrl?: string;
 }): string {
-  const brand = params.brandColor || '#FF0000';
+  const brand = sanitizeBrandColor(params.brandColor || '#FF0000');
   const orgName = escapeHtml(params.orgName);
+  const recipientName = escapeHtml(params.recipientName);
+  const safeRenewUrl = sanitizeHttpUrl(params.renewUrl);
 
   const content = `
     <div style="text-align: center; margin-bottom: 24px;">
@@ -224,7 +237,7 @@ export function paymentReminderTemplate(params: {
         Renewal Reminder
       </h1>
       <p style="margin: 0; font-size: 14px; color: #71717a;">
-        Your ${params.type === 'donation' ? 'recurring donation' : 'membership'} with ${orgName} renews soon
+        Hi ${recipientName}, your ${params.type === 'donation' ? 'recurring donation' : 'membership'} with ${orgName} renews soon
       </p>
     </div>
 
@@ -258,9 +271,9 @@ export function paymentReminderTemplate(params: {
       Your ${params.type} is set to renew automatically. Ensure your payment method is up to date to avoid interruption.
     </p>
 
-    ${params.renewUrl ? `
+    ${safeRenewUrl ? `
     <div style="text-align: center;">
-      <a href="${params.renewUrl}" style="display: inline-block; background-color: ${brand}; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 32px; border-radius: 8px;">
+      <a href="${escapeAttr(safeRenewUrl)}" style="display: inline-block; background-color: ${brand}; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 32px; border-radius: 8px;">
         Renew Now
       </a>
     </div>
@@ -276,6 +289,7 @@ export function paymentReminderTemplate(params: {
     contactEmail: params.contactEmail,
     contactPhone: params.contactPhone,
     footerText: params.footerText,
+    appUrl: params.appUrl,
   });
 }
 
@@ -294,11 +308,13 @@ export function newDonationNotificationTemplate(params: {
   contactEmail?: string;
   contactPhone?: string;
   footerText?: string;
+  appUrl?: string;
 }): string {
-  const brand = params.brandColor || '#FF0000';
+  const brand = sanitizeBrandColor(params.brandColor || '#FF0000');
   const orgName = escapeHtml(params.orgName);
   const donorName = escapeHtml(params.donorName);
   const donorEmail = params.donorEmail ? escapeHtml(params.donorEmail) : undefined;
+  const safeDonationsUrl = sanitizeHttpUrl(params.donationsUrl) || '#';
 
   const content = `
     <div style="text-align: center; margin-bottom: 24px;">
@@ -346,7 +362,7 @@ export function newDonationNotificationTemplate(params: {
     </table>
 
     <div style="text-align: center;">
-      <a href="${params.donationsUrl}" style="display: inline-block; background-color: ${brand}; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 32px; border-radius: 8px;">
+      <a href="${escapeAttr(safeDonationsUrl)}" style="display: inline-block; background-color: ${brand}; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 32px; border-radius: 8px;">
         View Donations
       </a>
     </div>
@@ -361,6 +377,7 @@ export function newDonationNotificationTemplate(params: {
     contactEmail: params.contactEmail,
     contactPhone: params.contactPhone,
     footerText: params.footerText,
+    appUrl: params.appUrl,
   });
 }
 
@@ -378,12 +395,14 @@ export function newMemberNotificationTemplate(params: {
   contactEmail?: string;
   contactPhone?: string;
   footerText?: string;
+  appUrl?: string;
 }): string {
-  const brand = params.brandColor || '#FF0000';
+  const brand = sanitizeBrandColor(params.brandColor || '#FF0000');
   const orgName = escapeHtml(params.orgName);
   const memberName = escapeHtml(params.memberName);
   const tierName = escapeHtml(params.tierName);
   const memberEmail = params.memberEmail ? escapeHtml(params.memberEmail) : undefined;
+  const safeMembersUrl = sanitizeHttpUrl(params.membersUrl) || '#';
 
   const content = `
     <div style="text-align: center; margin-bottom: 24px;">
@@ -426,7 +445,7 @@ export function newMemberNotificationTemplate(params: {
     </table>
 
     <div style="text-align: center;">
-      <a href="${params.membersUrl}" style="display: inline-block; background-color: ${brand}; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 32px; border-radius: 8px;">
+      <a href="${escapeAttr(safeMembersUrl)}" style="display: inline-block; background-color: ${brand}; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 32px; border-radius: 8px;">
         View Member
       </a>
     </div>
@@ -441,5 +460,6 @@ export function newMemberNotificationTemplate(params: {
     contactEmail: params.contactEmail,
     contactPhone: params.contactPhone,
     footerText: params.footerText,
+    appUrl: params.appUrl,
   });
 }

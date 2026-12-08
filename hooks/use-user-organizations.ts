@@ -34,5 +34,6 @@ export function useUserOrganizations(userId: string | undefined) {
       return Array.from(orgMap.values());
     },
     enabled: !!userId,
+    staleTime: 60_000,
   });
 }

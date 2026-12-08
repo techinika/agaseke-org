@@ -19,6 +19,7 @@ export interface Membership {
   orgId: string;
   userId: string;
   tierId: string;
+  tierName?: string;
   status: MembershipStatus;
   amount?: number;
   startDate: Timestamp;

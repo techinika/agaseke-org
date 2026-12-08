@@ -6,7 +6,6 @@ import { Loader2, ArrowLeft, Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
 import { OrgCheckoutLayout } from '@/components/shared/org-checkout-layout';
 import { OrgNotFound } from '@/components/shared/org-not-found';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
@@ -40,12 +39,13 @@ export default function DonationCheckoutClient({ slug, initialOrg }: DonationChe
   const campaign = useMemo(() => campaigns?.find((c) => c.id === campaignId), [campaigns, campaignId]);
   const feePayer = campaign?.platformFeePayer ?? 'org';
 
-  const amount = parseInt(searchParams.get('amount') || '0');
+  const rawAmount = parseFloat(searchParams.get('amount') || '0');
+  const amount = Number.isFinite(rawAmount) && rawAmount >= 1 ? Math.round(rawAmount * 100) / 100 : 0;
 
   const feeBreakdown = useMemo(() => {
     if (!amount) return null;
-    return calculateFee(amount, feePayer);
-  }, [amount, feePayer]);
+    return calculateFee(amount, feePayer, org?.subscriptionPlan ?? 'starter');
+  }, [amount, feePayer, org?.subscriptionPlan]);
 
   const frequency = (searchParams.get('frequency') || 'one_time') as string;
   const donorName = searchParams.get('donorName') || 'Anonymous';
@@ -69,6 +69,7 @@ export default function DonationCheckoutClient({ slug, initialOrg }: DonationChe
         donorName,
         donorEmail: donorEmail || null,
         campaignId: campaignId || null,
+        campaignName: campaign?.title || null,
         intendedAmount: amount,
         amount: totalToPay,
         platformFee: feeBreakdown.platformFee,
@@ -144,6 +145,23 @@ export default function DonationCheckoutClient({ slug, initialOrg }: DonationChe
     return <OrgNotFound icon={Heart} />;
   }
 
+  if (amount < 1 || !feeBreakdown) {
+    return (
+      <OrgCheckoutLayout org={org} slug={slug}>
+        <div className="mx-auto max-w-lg px-4 py-12 text-center">
+          <h2 className="text-xl font-bold">Invalid donation amount</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Please choose a donation amount of at least 1 {CURRENCY}.
+          </p>
+          <Button variant="outline" className="mt-4" onClick={() => router.push(`/org/${slug}/donate`)}>
+            <ArrowLeft className="mr-2 size-4" />
+            Choose amount
+          </Button>
+        </div>
+      </OrgCheckoutLayout>
+    );
+  }
+
   return (
     <OrgCheckoutLayout org={org} slug={slug}>
       <div className="mx-auto w-full max-w-lg px-4 py-8 sm:py-12">
@@ -153,23 +171,30 @@ export default function DonationCheckoutClient({ slug, initialOrg }: DonationChe
             <CardDescription>To {org.name}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6 p-4 sm:p-6">
-            <div className="rounded-lg border bg-muted/50 p-4">
+            <div className="rounded-lg border bg-muted/40 p-4">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="font-semibold">
                     {frequency === 'one_time' ? 'One-time donation' : `${frequency === 'monthly' ? 'Monthly' : 'Annual'} donation`}
                   </p>
-                  {campaignId && <p className="text-xs text-muted-foreground">Campaign donation</p>}
+                  {campaign && (
+                    <p className="text-xs text-muted-foreground">Campaign: {campaign.title}</p>
+                  )}
                 </div>
                 <div className="text-left sm:text-right">
-                  <p className="text-xl font-bold">
-                    {feeBreakdown?.totalToPay.toLocaleString()} {CURRENCY}
+                  <p className="text-xl font-bold tabular-nums">
+                    {feeBreakdown.totalToPay.toLocaleString()} {CURRENCY}
                   </p>
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Badge variant="outline" className="text-xs">{donorName}</Badge>
-                {message && <Badge variant="outline" className="max-w-40 truncate text-xs">&ldquo;{message}&rdquo;</Badge>}
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+                <span>Donor: <strong className="font-medium text-foreground">{donorName}</strong></span>
+                {message && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate max-w-56">&ldquo;{message}&rdquo;</span>
+                  </>
+                )}
               </div>
             </div>
           </CardContent>
@@ -183,17 +208,17 @@ export default function DonationCheckoutClient({ slug, initialOrg }: DonationChe
               Edit donation
             </Button>
             <Button
-              className="order-1 flex-1 sm:order-2"
+              className="order-1 flex-1 sm:order-2 tabular-nums"
               size="lg"
               disabled={isProcessing}
               onClick={handlePay}
             >
               {isProcessing && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Pay {feeBreakdown?.totalToPay.toLocaleString()} {CURRENCY}
+              Pay {feeBreakdown.totalToPay.toLocaleString()} {CURRENCY}
             </Button>
           </div>
         </Card>
       </div>
-      </OrgCheckoutLayout>
+    </OrgCheckoutLayout>
   );
 }

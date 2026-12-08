@@ -78,7 +78,7 @@ export function DonationTable({ donations, isLoading }: DonationTableProps) {
         ] as const).map((stat) => (
           <div key={stat.label} className="rounded-lg border bg-card p-4">
             <p className="text-sm text-muted-foreground">{stat.label}</p>
-            <p className="mt-1 text-xl font-bold">
+            <p className="mt-1 text-xl font-bold tabular-nums">
               {stat.value.toLocaleString()} {CURRENCY}
             </p>
           </div>
@@ -124,14 +124,12 @@ export function DonationTable({ donations, isLoading }: DonationTableProps) {
                     )}
                   </div>
                 </TableCell>
-                <TableCell className="text-sm">{donation.campaignId || 'General fund'}</TableCell>
-                <TableCell className="font-medium">
+                <TableCell className="text-sm">{donation.campaignName || 'General fund'}</TableCell>
+                <TableCell className="font-medium tabular-nums">
                   {donation.amount.toLocaleString()} {CURRENCY}
                 </TableCell>
-                <TableCell>
-                  <Badge variant="secondary" className="text-xs">
-                    {frequencyLabels[donation.frequency] || donation.frequency}
-                  </Badge>
+                <TableCell className="text-sm text-muted-foreground">
+                  {frequencyLabels[donation.frequency] || donation.frequency}
                 </TableCell>
                 <TableCell>
                   <Badge
@@ -147,8 +145,8 @@ export function DonationTable({ donations, isLoading }: DonationTableProps) {
                     {donation.status}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-sm text-muted-foreground">
-                  {format(donation.createdAt.toDate(), 'MMM d, yyyy')}
+                <TableCell className="text-sm text-muted-foreground tabular-nums">
+                  {donation.createdAt?.toDate ? format(donation.createdAt.toDate(), 'MMM d, yyyy') : '-'}
                 </TableCell>
               </TableRow>
             ))}

@@ -5,17 +5,18 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 APP_URL = "https://quorum-org-app.vercel.app"
-
-# Cron triggers — runs all tasks daily at 06:00 UTC
-[[triggers]]
-cron = "0 6 * * *"
-command = "cron"
-
-[secrets]
-CRON_SECRET = ""
-FIREBASE_ADMIN_CLIENT_EMAIL = ""
-FIREBASE_ADMIN_PRIVATE_KEY = ""
-API_KEY = ""
+FIREBASE_PROJECT_ID = "agaseke4org"
+ALLOWED_ORIGIN = "https://quorum-org-app.vercel.app"
 QUORUM_PAYMENTS_URL = "https://quorum-payments.agasekeforcreators.workers.dev"
 QUORUM_COMM_URL = "https://quorum-comm.agasekeforcreators.workers.dev"
 QUORUM_SUBSCRIPTIONS_URL = "https://quorum-subscriptions.agasekeforcreators.workers.dev"
+
+# Cron triggers — runs all tasks daily at 06:00 UTC
+[triggers]
+crons = ["0 6 * * *"]
+
+# Required Cloudflare Worker secrets (configure via `wrangler secret put`):
+# - CRON_SECRET
+# - FIREBASE_ADMIN_CLIENT_EMAIL
+# - FIREBASE_ADMIN_PRIVATE_KEY
+# - API_KEY

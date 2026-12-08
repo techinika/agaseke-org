@@ -9,3 +9,4 @@ bucket_name = "quorum-assets"
 
 [vars]
 FIREBASE_PROJECT_ID = "agaseke4org"
+ALLOWED_ORIGIN = "https://quorum-org-app.vercel.app"

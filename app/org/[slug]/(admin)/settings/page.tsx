@@ -18,6 +18,7 @@ import { WORKERS } from '@/lib/workers';
 import { useRooms, useCreateRoom, useUpdateRoom, useDeleteRoom } from '@/hooks/use-rooms';
 import { useTiers } from '@/hooks/use-tiers';
 import { CreateRoomDialog } from '@/components/rooms/create-room-dialog';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Room } from '@/types/room';
 import { toast } from 'sonner';
 import Link from 'next/link';
@@ -71,6 +72,7 @@ export default function SettingsPage() {
 
   const [roomDialogOpen, setRoomDialogOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
+  const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
 
   const prevOrgIdRef = useRef(org?.id);
 
@@ -122,33 +124,47 @@ export default function SettingsPage() {
   }
 
   async function handleSaveSmtp() {
-    if (!org) return;
+    if (!org || !user) {
+      toast.error('You must be signed in to save email settings');
+      return;
+    }
+    if (smtpFromEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(smtpFromEmail.trim())) {
+      toast.error('Please enter a valid From Email address');
+      return;
+    }
     setSavingSmtp(true);
     try {
       const body: Record<string, unknown> = {
         orgId: org.id,
         smtpHost,
-        smtpPort: smtpPort ? parseInt(smtpPort) : null,
+        smtpPort: smtpPort ? parseInt(smtpPort, 10) : null,
         smtpUser,
-        smtpFromEmail,
+        smtpFromEmail: smtpFromEmail.trim(),
         smtpFromName,
       };
       if (smtpPassChangedRef.current) {
         body.smtpPass = smtpPass || '';
       }
+      const token = await user.getIdToken();
       const res = await fetch('/api/org/smtp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error('Failed to save');
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || 'Failed to save email settings');
+      }
       setHasSmtpPass(smtpPassChangedRef.current ? !!smtpPass : hasSmtpPass);
       if (smtpPassChangedRef.current) {
         smtpPassChangedRef.current = false;
       }
       toast.success('Email settings saved');
-    } catch {
-      toast.error('Failed to save email settings');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to save email settings');
     } finally {
       setSavingSmtp(false);
     }
@@ -187,14 +203,14 @@ export default function SettingsPage() {
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>, folder: string, setUrl: (url: string) => void, setUploading: (v: boolean) => void) {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || !user) return;
     setUploading(true);
     try {
       const formData = new FormData();
       formData.append('file', file);
       formData.append('folder', folder);
 
-      const token = await user!.getIdToken();
+      const token = await user.getIdToken();
       const res = await fetch(`${WORKERS.uploads.url}/upload`, {
         method: 'POST',
         body: formData,
@@ -245,11 +261,12 @@ export default function SettingsPage() {
     }
   }
 
-  async function handleDeleteRoom(room: Room) {
-    if (!confirm(`Delete "${room.name}"? This cannot be undone.`)) return;
+  async function confirmDeleteRoom() {
+    if (!roomToDelete) return;
     try {
-      await deleteRoom.mutateAsync(room.id);
+      await deleteRoom.mutateAsync(roomToDelete.id);
       toast.success('Room deleted');
+      setRoomToDelete(null);
     } catch {
       toast.error('Failed to delete room');
     }
@@ -403,7 +420,7 @@ export default function SettingsPage() {
                 </p>
                 {logoURL && (
                   <div className="mt-2 flex items-center gap-3">
-                    <img src={logoURL} alt="Preview" className="size-10 rounded-lg object-cover border" />
+                    <img src={logoURL} alt="Logo preview" referrerPolicy="no-referrer" className="size-10 rounded-lg object-cover border" />
                     <span className="text-xs text-muted-foreground">Preview</span>
                   </div>
                 )}
@@ -439,7 +456,7 @@ export default function SettingsPage() {
                 </p>
                 {coverURL && (
                   <div className="mt-2 overflow-hidden rounded-lg border">
-                    <img src={coverURL} alt="Cover preview" className="h-24 w-full object-cover" />
+                    <img src={coverURL} alt="Cover preview" referrerPolicy="no-referrer" className="h-24 w-full object-cover" />
                   </div>
                 )}
               </div>
@@ -747,7 +764,7 @@ export default function SettingsPage() {
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        onClick={() => handleDeleteRoom(room)}
+                        onClick={() => setRoomToDelete(room)}
                         title="Delete room"
                         className="hover:text-destructive"
                       >
@@ -788,6 +805,16 @@ export default function SettingsPage() {
         isSubmitting={createRoom.isPending || updateRoom.isPending}
         editingRoom={editingRoom}
         tiers={tiers ?? []}
+      />
+
+      <ConfirmDialog
+        open={!!roomToDelete}
+        onOpenChange={(open) => { if (!open) setRoomToDelete(null); }}
+        title="Delete chat room"
+        description={`Delete "${roomToDelete?.name}"? All messages inside this room will no longer be accessible.`}
+        confirmLabel="Delete room"
+        isPending={deleteRoom.isPending}
+        onConfirm={confirmDeleteRoom}
       />
     </div>
   );

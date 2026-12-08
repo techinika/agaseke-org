@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { MobileNav } from '@/components/shared/mobile-nav';
+import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { useAuthStore } from '@/store/auth-store';
 import { logOut } from '@/lib/firebase/auth';
 import { toast } from 'sonner';
@@ -38,27 +39,36 @@ export function PublicNav() {
   }
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur-lg">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2.5">
+    <header className="sticky top-0 z-50 w-full border-b bg-background/90 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <span className="text-lg font-bold tracking-tight"><span className="text-primary">Q</span>uorum.</span>
         </Link>
-        <nav className="hidden items-center gap-8 md:flex">
+
+        <nav className="hidden items-center gap-6 md:flex">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="whitespace-nowrap shrink-0 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline underline-offset-4"
             >
               {link.label}
             </Link>
           ))}
+        </nav>
+
+        <div className="hidden items-center gap-2 md:flex">
+          <ThemeToggle />
           {user ? (
             <DropdownMenu>
-              <DropdownMenuTrigger className="flex items-center gap-2 rounded-full p-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground outline-none">
+              <DropdownMenuTrigger className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground outline-none">
                 <Avatar size="sm">
                   {user.photoURL || profile?.photoURL ? (
-                    <AvatarImage src={user.photoURL || profile?.photoURL || ''} alt={profile?.displayName || user.displayName || ''} />
+                    <AvatarImage
+                      src={user.photoURL || profile?.photoURL || ''}
+                      alt={profile?.displayName || user.displayName || ''}
+                      referrerPolicy="no-referrer"
+                    />
                   ) : null}
                   <AvatarFallback>{(profile?.displayName || user.displayName || user.email || 'U').charAt(0).toUpperCase()}</AvatarFallback>
                 </Avatar>
@@ -80,14 +90,15 @@ export function PublicNav() {
           ) : (
             <>
               <Link href="/auth/login">
-                <Button variant="ghost" size="sm" className="text-sm font-medium">Log in</Button>
+                <Button variant="ghost" size="sm" className="text-sm font-medium whitespace-nowrap">Log in</Button>
               </Link>
               <Link href="/auth/signup">
-                <Button size="sm" className="shadow-sm">Get started</Button>
+                <Button size="sm" className="whitespace-nowrap">Get started</Button>
               </Link>
             </>
           )}
-        </nav>
+        </div>
+
         <MobileNav navLinks={navLinks} />
       </div>
     </header>

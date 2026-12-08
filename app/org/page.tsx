@@ -26,7 +26,6 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/shared/page-header";
 import { useAuthStore } from "@/store/auth-store";
@@ -37,6 +36,8 @@ import {
   useRejectInvitation,
 } from "@/hooks/use-invitations";
 import { ADMIN_ROLES } from "@/types/admin";
+import { stripHtml } from "@/lib/sanitize-html";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { toast } from "sonner";
 
 export default function MyOrganizationsPage() {
@@ -85,7 +86,7 @@ export default function MyOrganizationsPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex items-center justify-between w-full">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between w-full">
         <PageHeader
           title="My Organizations"
           description={
@@ -94,12 +95,15 @@ export default function MyOrganizationsPage() {
               : "Manage your organizations"
           }
         />
-        <Link href="/org/create" className="mt-4 sm:mt-0 sm:ml-4">
-          <Button className="gap-2">
-            <Plus className="size-4" />
-            New organization
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggle />
+          <Link href="/org/create">
+            <Button className="gap-2">
+              <Plus className="size-4" />
+              New organization
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {invitationsLoading ? (
@@ -193,37 +197,27 @@ export default function MyOrganizationsPage() {
               <CardHeader className="flex-row items-center gap-3 space-y-0 pb-4">
                 <Avatar size="lg">
                   {org.logoURL ? (
-                    <AvatarImage src={org.logoURL} alt={org.name} />
+                    <AvatarImage src={org.logoURL} alt={org.name} referrerPolicy="no-referrer" />
                   ) : null}
                   <AvatarFallback className="text-lg font-bold">
                     {org.name.charAt(0).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
-                  <CardTitle className="truncate text-lg">
-                    <span className="hidden sm:inline">{org.name}</span>
-                    <span className="sm:hidden">
-                      {org.name.charAt(0).toUpperCase()}
-                    </span>
-                  </CardTitle>
-                  <CardDescription className="flex items-center gap-2 mt-0.5">
-                    <Badge variant="secondary" className="text-xs">
-                      {org.status}
-                    </Badge>
-                    <Badge
-                      variant={org.userRole === 'admin' ? 'default' : 'outline'}
-                      className="text-xs"
-                    >
+                  <CardTitle className="truncate text-lg">{org.name}</CardTitle>
+                  <CardDescription className="flex items-center gap-1.5 mt-0.5 text-xs capitalize">
+                    <span className={org.userRole === 'admin' ? 'font-medium text-primary' : 'text-foreground'}>
                       {org.userRole === 'admin' ? 'Admin' : 'Member'}
-                    </Badge>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{org.status}</span>
                   </CardDescription>
                 </div>
               </CardHeader>
               <CardContent className="flex-1 space-y-3 pt-0">
-                <p
-                  dangerouslySetInnerHTML={{ __html: org.description }}
-                  className="line-clamp-2 text-sm text-muted-foreground"
-                ></p>
+                <p className="line-clamp-2 text-sm text-muted-foreground">
+                  {stripHtml(org.description)}
+                </p>
                 <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
                   {org.country && (
                     <span className="inline-flex items-center gap-1">

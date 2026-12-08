@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { Bell, Calendar, Clock, Mail, RefreshCw, Users, DollarSign } from 'lucide-react';
+import { Bell, Calendar, Clock, Mail, RefreshCw, Users, DollarSign, CheckCircle2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/shared/page-header';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
@@ -35,26 +35,26 @@ export default function RemindersPage() {
   const cronJobs = [
     {
       title: 'Payment Reconciliation',
-      description: 'Checks pending transactions against Flutterwave and updates their status automatically.',
+      description: 'Checks pending transactions against PesaPal and updates their status automatically.',
       icon: RefreshCw,
-      schedule: 'Every 15 minutes',
-      endpoint: '/api/cron/reconcile',
+      schedule: 'Daily at 06:00 UTC',
+      endpoint: '/reconcile',
       enabled: true,
     },
     {
       title: 'Payment Reminders',
       description: `Sends email reminders ${REMINDER_DAYS_BEFORE} days before a membership renewal or recurring donation is due.`,
       icon: Bell,
-      schedule: 'Daily at 08:00',
-      endpoint: '/api/cron/payment-reminders',
+      schedule: 'Daily at 06:00 UTC',
+      endpoint: '/payment-reminders',
       enabled: true,
     },
     {
       title: 'Membership Expiry',
-      description: `Marks memberships as expired after their renewsAt date and notifies affected members. Includes a ${MEMBERSHIP_GRACE_PERIOD_DAYS}-day grace period.`,
+      description: `Marks memberships as expired after their renewal date and notifies affected members. Includes a ${MEMBERSHIP_GRACE_PERIOD_DAYS}-day grace period.`,
       icon: Clock,
-      schedule: 'Daily at 09:00',
-      endpoint: '/api/cron/membership-expiry',
+      schedule: 'Daily at 06:00 UTC',
+      endpoint: '/membership-expiry',
       enabled: true,
     },
   ];
@@ -107,7 +107,7 @@ export default function RemindersPage() {
 
       {!isAdmin && (
         <p className="text-sm text-muted-foreground">
-          Only administrators can view and configure reminders.
+          Only administrators can view automated reminder schedules.
         </p>
       )}
 
@@ -132,13 +132,12 @@ export default function RemindersPage() {
                   <CardDescription className="text-xs">{job.description}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`size-2 rounded-full ${job.enabled ? 'bg-green-500' : 'bg-muted-foreground'}`}
-                    />
-                    <span className="text-xs text-muted-foreground">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-success">
+                      <CheckCircle2 className="size-3.5" />
                       {job.enabled ? 'Active' : 'Disabled'}
                     </span>
+                    <code className="font-mono">{job.endpoint}</code>
                   </div>
                 </CardContent>
               </Card>
@@ -172,26 +171,25 @@ export default function RemindersPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Setup Instructions</CardTitle>
+          <CardTitle className="text-base">Worker Schedule Reference</CardTitle>
           <CardDescription>
-            How to configure cron jobs for automated reminders
+            Automated tasks execute daily via the quorum-cron Cloudflare Worker
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <p>
-            These automated tasks run via API endpoints that need to be called by an external
-            cron service (e.g., cron-job.org, Vercel Cron Jobs, or your own server cron).
+            Scheduled reconciliation, reminders, and expiry checks run automatically at 06:00 UTC via Cloudflare Cron Triggers, or can be invoked manually with your bearer secret.
           </p>
           <div className="rounded-lg bg-muted p-4 font-mono text-xs space-y-1">
-            <p># Set this env var to secure your cron endpoints:</p>
-            <p className="text-primary">CRON_SECRET=your-secret-token</p>
-            <p className="mt-2"># Then configure these cron jobs in your scheduler:</p>
-            <p><span className="text-green-500">*/15 * * * *</span> GET /api/cron/reconcile</p>
-            <p><span className="text-green-500">0 8 * * *</span>   GET /api/cron/payment-reminders</p>
-            <p><span className="text-green-500">0 9 * * *</span>   GET /api/cron/membership-expiry</p>
+            <p># Scheduled daily via quorum-cron (0 6 * * *):</p>
+            <p><span className="text-success">POST</span> /reconcile</p>
+            <p><span className="text-success">POST</span> /payment-reminders</p>
+            <p><span className="text-success">POST</span> /membership-expiry</p>
+            <p><span className="text-success">POST</span> /subscription-renewal</p>
+            <p><span className="text-success">POST</span> /subscription-expiry</p>
           </div>
           <p>
-            Each request must include the header: <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">Authorization: Bearer your-secret-token</code>
+            Manual triggers must include: <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">Authorization: Bearer &lt;CRON_SECRET&gt;</code>
           </p>
         </CardContent>
       </Card>

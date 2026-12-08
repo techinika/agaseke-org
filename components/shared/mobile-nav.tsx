@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Menu, X, Building2, Home, LogOut } from 'lucide-react';
+import { Menu, X, Building2, Home, LogOut, Layers, Tag, HelpCircle, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { useAuthStore } from '@/store/auth-store';
 import { logOut } from '@/lib/firebase/auth';
 import { toast } from 'sonner';
@@ -35,34 +36,47 @@ export function MobileNav({ navLinks = [] }: MobileNavProps) {
 
   return (
     <>
-      <button
-        className="flex size-10 items-center justify-center rounded-lg md:hidden"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-label={open ? 'Close menu' : 'Open menu'}
-        aria-controls="mobile-nav-menu"
-      >
-        {open ? <X className="size-5" /> : <Menu className="size-5" />}
-      </button>
+      <div className="flex items-center gap-1 md:hidden">
+        <ThemeToggle />
+        <button
+          className="flex size-10 items-center justify-center rounded-lg"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-label={open ? 'Close menu' : 'Open menu'}
+          aria-controls="mobile-nav-menu"
+        >
+          {open ? <X className="size-5" /> : <Menu className="size-5" />}
+        </button>
+      </div>
       {open && (
-        <div id="mobile-nav-menu" className="border-t px-4 pb-4 pt-2 md:hidden">
-          <nav className="flex flex-col gap-2">
+        <div
+          id="mobile-nav-menu"
+          className="fixed inset-x-0 top-16 z-40 border-b bg-background px-4 pb-4 pt-2 shadow-sm md:hidden"
+        >
+          <nav className="flex flex-col gap-1.5">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
-                className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted"
+                className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => setOpen(false)}
               >
                 {link.label}
               </Link>
             ))}
+            <div className="pt-1">
+              <ThemeToggle showLabel className="w-full justify-start" />
+            </div>
             {user ? (
               <>
-                <div className="flex items-center gap-3 border-b pb-2 mb-1">
+                <div className="mt-1 flex items-center gap-3 border-t border-b py-2.5">
                   <Avatar size="sm">
                     {user.photoURL || profile?.photoURL ? (
-                      <AvatarImage src={user.photoURL || profile?.photoURL || ''} alt={profile?.displayName || user.displayName || ''} />
+                      <AvatarImage
+                        src={user.photoURL || profile?.photoURL || ''}
+                        alt={profile?.displayName || user.displayName || ''}
+                        referrerPolicy="no-referrer"
+                      />
                     ) : null}
                     <AvatarFallback>{(profile?.displayName || user.displayName || user.email || 'U').charAt(0).toUpperCase()}</AvatarFallback>
                   </Avatar>
@@ -96,7 +110,7 @@ export function MobileNav({ navLinks = [] }: MobileNavProps) {
                 >
                   Log in
                 </Link>
-                <Link href="/auth/signup" className="mt-2" onClick={() => setOpen(false)}>
+                <Link href="/auth/signup" className="mt-1" onClick={() => setOpen(false)}>
                   <Button className="w-full">Get started</Button>
                 </Link>
               </>
@@ -106,28 +120,40 @@ export function MobileNav({ navLinks = [] }: MobileNavProps) {
       )}
 
       {/* Mobile sticky bottom nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-50 border-t bg-background/95 backdrop-blur-lg md:hidden" aria-label="Mobile navigation">
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t bg-background/95 backdrop-blur-md md:hidden" aria-label="Mobile navigation">
         <div className="flex items-center justify-around py-2">
           <Link
             href="/"
-            className="flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <Home className="size-4" />
             Home
           </Link>
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <span className="text-xs">{link.label === 'How it works' ? 'How it works' : link.label === 'Features' ? 'Features' : 'FAQ'}</span>
-            </Link>
-          ))}
+          <Link
+            href="/#features"
+            className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Layers className="size-4" />
+            Features
+          </Link>
+          <Link
+            href="/pricing"
+            className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Tag className="size-4" />
+            Pricing
+          </Link>
+          <Link
+            href="/#faq"
+            className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <HelpCircle className="size-4" />
+            FAQ
+          </Link>
           {user ? (
             <button
               onClick={() => router.push('/org')}
-              className="flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               <Building2 className="size-4" />
               Orgs
@@ -135,8 +161,9 @@ export function MobileNav({ navLinks = [] }: MobileNavProps) {
           ) : (
             <Link
               href="/auth/login"
-              className="flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
+              <LogIn className="size-4" />
               Log in
             </Link>
           )}

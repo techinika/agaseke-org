@@ -1,0 +1,149 @@
+name: Deploy Cloudflare Workers
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'workers/**'
+      - '.github/workflows/deploy-workers.yml'
+  workflow_dispatch:
+    inputs:
+      worker:
+        description: 'Worker to deploy'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - quorum-comm
+          - quorum-cron
+          - quorum-payments
+          - quorum-subscriptions
+          - quorum-uploads
+
+concurrency:
+  group: deploy-workers-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Determine workers to deploy
+    runs-on: ubuntu-latest
+    outputs:
+      workers: ${{ steps.select.outputs.workers }}
+      has_workers: ${{ steps.select.outputs.has_workers }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select changed workers
+        id: select
+        shell: bash
+        run: |
+          ALL_WORKERS=("quorum-comm" "quorum-cron" "quorum-payments" "quorum-subscriptions" "quorum-uploads")
+          SELECTED=()
+
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            INPUT_WORKER="${{ inputs.worker }}"
+            if [[ "$INPUT_WORKER" == "all" ]]; then
+              SELECTED=("${ALL_WORKERS[@]}")
+            else
+              SELECTED=("$INPUT_WORKER")
+            fi
+          else
+            BEFORE="${{ github.event.before }}"
+            if [[ -z "$BEFORE" || "$BEFORE" == "0000000000000000000000000000000000000000" ]]; then
+              SELECTED=("${ALL_WORKERS[@]}")
+            else
+              CHANGED_FILES=$(git diff --name-only "$BEFORE" "${{ github.sha }}")
+              if echo "$CHANGED_FILES" | grep -qE '^(\.github/workflows/deploy-workers\.yml|workers/shared/|workers/README\.md)'; then
+                SELECTED=("${ALL_WORKERS[@]}")
+              else
+                for w in "${ALL_WORKERS[@]}"; do
+                  if echo "$CHANGED_FILES" | grep -q "^workers/${w}/"; then
+                    SELECTED+=("$w")
+                  fi
+                done
+              fi
+            fi
+          fi
+
+          if [[ ${#SELECTED[@]} -eq 0 ]]; then
+            echo "workers=[]" >> "$GITHUB_OUTPUT"
+            echo "has_workers=false" >> "$GITHUB_OUTPUT"
+          else
+            JSON=$(printf '%s\n' "${SELECTED[@]}" | jq -R . | jq -sc .)
+            echo "workers=${JSON}" >> "$GITHUB_OUTPUT"
+            echo "has_workers=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  typecheck:
+    name: Typecheck (${{ matrix.worker }})
+    needs: prepare
+    if: needs.prepare.outputs.has_workers == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: ${{ fromJson(needs.prepare.outputs.workers) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install worker dependencies
+        working-directory: workers/${{ matrix.worker }}
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Run TypeScript check
+        working-directory: workers/${{ matrix.worker }}
+        run: npm run typecheck
+
+  deploy:
+    name: Deploy (${{ matrix.worker }})
+    needs: [prepare, typecheck]
+    if: needs.prepare.outputs.has_workers == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: ${{ fromJson(needs.prepare.outputs.workers) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install worker dependencies
+        working-directory: workers/${{ matrix.worker }}
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Deploy ${{ matrix.worker }} with Wrangler
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/${{ matrix.worker }}

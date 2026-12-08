@@ -32,7 +32,13 @@ function UpgradePageContent() {
   const { user } = useAuthStore();
 
   const currentPlan = (searchParams.get('currentPlan') as SubscriptionPlan) || 'starter';
-  const [months, setMonths] = useState(1);
+  const targetPlanParam = searchParams.get('targetPlan') as SubscriptionPlan | null;
+  const initialMonths = (() => {
+    const parsed = parseInt(searchParams.get('months') || '1', 10);
+    if (!Number.isFinite(parsed) || parsed < 1) return 1;
+    return Math.min(MAX_SUBSCRIPTION_MONTHS, parsed);
+  })();
+  const [months, setMonths] = useState(initialMonths);
   const [loading, setLoading] = useState(false);
 
   const currentIdx = planOrder.indexOf(currentPlan);
@@ -167,8 +173,9 @@ function UpgradePageContent() {
           const isHigher = planOrder.indexOf(planKey) > planOrder.indexOf(currentPlan);
           const pricing = calculatePrice(planKey, months);
 
+          const isHighlighted = targetPlanParam === planKey;
           return (
-            <Card key={planKey}>
+            <Card key={planKey} className={isHighlighted ? 'border-primary' : ''}>
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">

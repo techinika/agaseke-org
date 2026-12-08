@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Heart, MessageSquare, Shield, CreditCard, CheckCircle2, Target, Globe, BarChart3, ChevronDown, DollarSign, BookOpen, Building2, School, Church, Handshake, Zap, Mail, Lock, Share2, Layers, TrendingUp, Star } from 'lucide-react';
+import { ArrowRight, Heart, MessageSquare, Shield, CreditCard, CheckCircle2, Target, Globe, Smartphone, BarChart3, ChevronDown, DollarSign, BookOpen, Building2, School, Church, Handshake, Mail, Lock, Share2, Layers, TrendingUp, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PublicNav } from '@/components/shared/public-nav';
 import { PublicFooter } from '@/components/shared/public-footer';
@@ -137,21 +137,15 @@ export default function LandingPage() {
 
       <main className="flex-1">
         {/* ───── Hero ───── */}
-        <section className="relative overflow-hidden py-20 sm:py-28 lg:py-36">
-          <div className="absolute inset-0 -z-10">
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/20 via-transparent to-transparent" />
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,_var(--tw-gradient-stops))] from-primary/8 via-transparent to-transparent" />
-            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 h-px w-3/4 bg-gradient-to-r from-transparent via-primary/40 to-transparent" />
-          </div>
+        <section className="relative overflow-hidden py-20 sm:py-28 lg:py-32">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-4xl text-center">
-              <div className="mb-6 inline-flex items-center gap-2 rounded-full border bg-muted/60 px-4 py-1.5 text-xs font-medium backdrop-blur-sm">
-                <span className="size-1.5 rounded-full bg-primary" />
+              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.14em] text-primary">
                 For nonprofits, churches, schools, and community groups
-              </div>
-              <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl leading-[1.1]">
+              </p>
+              <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl leading-[1.08]">
                 Run your organization without{' '}
-                <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">the headache</span>
+                <span className="text-primary">the headache</span>
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
                 Simple tools to manage members, collect donations, and keep everyone connected.
@@ -221,12 +215,9 @@ export default function LandingPage() {
                 </p>
               </div>
             </div>
-            <div className="mx-auto mt-12 max-w-2xl text-center">
-              <div className="inline-flex items-center gap-2 rounded-full border bg-primary/5 px-5 py-2 text-sm font-medium text-primary">
-                <Zap className="size-4" />
-                Quorum brings everything together in one place
-              </div>
-            </div>
+            <p className="mt-10 text-center text-sm font-medium text-primary">
+              Quorum brings membership, donations, and communication together in one place.
+            </p>
           </div>
         </section>
 
@@ -243,15 +234,15 @@ export default function LandingPage() {
               {steps.map((step, i) => (
                 <div key={step.number} className="relative flex flex-col items-center text-center">
                   {i < steps.length - 1 && (
-                    <div className="absolute top-8 left-[calc(50%+2.5rem)] hidden h-px w-[calc(100%-5rem)] bg-gradient-to-r from-primary/30 to-transparent md:block" />
+                    <div className="absolute top-8 left-[calc(50%+2.5rem)] hidden h-px w-[calc(100%-5rem)] bg-border md:block" />
                   )}
-                  <div className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/10 to-primary/5 ring-1 ring-primary/20">
+                  <div className="flex size-16 items-center justify-center rounded-2xl bg-primary/10">
                     <step.icon className="size-7 text-primary" />
                   </div>
-                  <div className="mt-4 inline-flex h-6 items-center rounded-full bg-primary/10 px-3 text-xs font-medium text-primary">
+                  <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] tabular-nums text-primary">
                     Step {step.number}
-                  </div>
-                  <h3 className="mt-4 text-lg font-semibold">{step.title}</h3>
+                  </p>
+                  <h3 className="mt-2 text-lg font-semibold">{step.title}</h3>
                   <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">
                     {step.description}
                   </p>
@@ -274,10 +265,9 @@ export default function LandingPage() {
               {features.map((feature) => (
                 <div
                   key={feature.title}
-                  className="group relative overflow-hidden rounded-xl border bg-card p-6 transition-all hover:shadow-lg hover:-translate-y-0.5"
+                  className="rounded-xl border bg-card p-6 transition-colors hover:border-foreground/20"
                 >
-                  <div className="absolute inset-0 -z-10 bg-gradient-to-br from-primary/[0.03] to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
-                  <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary/10 to-primary/5">
+                  <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-primary/10">
                     <feature.icon className="size-6 text-primary" />
                   </div>
                   <h3 className="mb-2 text-lg font-semibold">{feature.title}</h3>
@@ -297,13 +287,13 @@ export default function LandingPage() {
                 Whether you run a small community group or a growing nonprofit, Quorum fits the way you work.
               </p>
             </div>
-            <div className="grid gap-6 lg:grid-cols-4">
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {audiences.map((audience) => (
                 <div
                   key={audience.title}
-                  className="group rounded-xl border bg-card p-6 transition-all hover:shadow-lg"
+                  className="rounded-xl border bg-card p-6 transition-colors hover:border-foreground/20"
                 >
-                  <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary/10 to-primary/5">
+                  <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-primary/10">
                     <audience.icon className="size-6 text-primary" />
                   </div>
                   <h3 className="text-base font-semibold">{audience.title}</h3>
@@ -329,11 +319,11 @@ export default function LandingPage() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
               <div className="text-center">
-                <div className="text-4xl font-bold text-primary">3</div>
+                <div className="text-4xl font-bold tabular-nums text-primary">3</div>
                 <p className="mt-1 text-sm text-muted-foreground">Minutes to set up</p>
               </div>
               <div className="text-center">
-                <div className="text-4xl font-bold text-primary">10%</div>
+                <div className="text-4xl font-bold tabular-nums text-primary">10%</div>
                 <p className="mt-1 text-sm text-muted-foreground">Platform fee — or less</p>
               </div>
               <div className="text-center">
@@ -341,7 +331,7 @@ export default function LandingPage() {
                 <p className="mt-1 text-sm text-muted-foreground">Up to 500 members</p>
               </div>
               <div className="text-center">
-                <div className="text-4xl font-bold text-primary">24/7</div>
+                <div className="text-4xl font-bold tabular-nums text-primary">24/7</div>
                 <p className="mt-1 text-sm text-muted-foreground">Available on any device</p>
               </div>
             </div>
@@ -357,7 +347,7 @@ export default function LandingPage() {
             <div className="mx-auto grid max-w-4xl gap-8 sm:grid-cols-2">
               <div className="flex gap-4">
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                  <Globe className="size-5 text-primary" />
+                  <Smartphone className="size-5 text-primary" />
                 </div>
                 <div>
                   <h3 className="font-semibold">Works on any device</h3>
@@ -457,11 +447,10 @@ export default function LandingPage() {
         <section className="border-t py-20 sm:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-4xl">
-              <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/5 via-card to-card p-8 sm:p-12 lg:p-16 shadow-sm">
-                <div className="absolute top-0 right-0 -z-10 size-64 translate-x-1/3 -translate-y-1/3 rounded-full bg-primary/10 blur-3xl" />
+              <div className="rounded-2xl border bg-card p-8 sm:p-12 lg:p-16">
                 <div className="mx-auto max-w-2xl text-center">
-                  <div className="mx-auto mb-6 flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/10 to-primary/5 ring-1 ring-primary/20">
-                    <Star className="size-8 text-primary" />
+                  <div className="mx-auto mb-6 flex size-14 items-center justify-center rounded-2xl bg-primary/10">
+                    <Star className="size-7 text-primary" />
                   </div>
                   <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
                     Ready to bring your organization online?

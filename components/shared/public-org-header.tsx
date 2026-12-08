@@ -17,6 +17,7 @@ import { Organization } from "@/types/organization";
 import { useAuthStore } from "@/store/auth-store";
 import { useUserMembership } from "@/hooks/use-memberships";
 import { SignInModal } from "@/components/shared/sign-in-modal";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 interface PublicOrgHeaderProps {
   org: Organization;
@@ -28,6 +29,7 @@ export default function PublicOrgHeader({ org, slug }: PublicOrgHeaderProps) {
   const { user, profile } = useAuthStore();
   const { data: membership } = useUserMembership(org.id, user?.uid ?? "");
   const isMember = !!membership && membership.status === "active";
+  const isOrgAdmin = !!user && (org.adminIds?.includes(user.uid) || !!profile?.isAdmin);
   const [menuOpen, setMenuOpen] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
 
@@ -47,20 +49,29 @@ export default function PublicOrgHeader({ org, slug }: PublicOrgHeaderProps) {
     });
   }
 
+  const accountHref = isOrgAdmin
+    ? `/org/${slug}/dashboard`
+    : `/org/${slug}/my-membership`;
+
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href={`/org/${slug}`} className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10">
-            {org.logoURL && (
+    <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link href={`/org/${slug}`} className="flex min-w-0 items-center gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/10">
+            {org.logoURL ? (
               <img
                 src={org.logoURL}
                 alt={org.name}
+                referrerPolicy="no-referrer"
                 className="size-9 rounded-xl object-cover"
               />
+            ) : (
+              <span className="text-sm font-bold text-primary">
+                {org.name.charAt(0).toUpperCase()}
+              </span>
             )}
           </div>
-          <span className="text-base font-semibold tracking-tight">
+          <span className="truncate text-base font-semibold tracking-tight">
             {org.name}
           </span>
         </Link>
@@ -70,7 +81,7 @@ export default function PublicOrgHeader({ org, slug }: PublicOrgHeaderProps) {
             <Link
               key={link.href}
               href={link.href}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
                 isActive(link.href)
                   ? "bg-primary/10 text-primary"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -80,11 +91,12 @@ export default function PublicOrgHeader({ org, slug }: PublicOrgHeaderProps) {
               {link.label}
             </Link>
           ))}
+          <ThemeToggle className="ml-1" />
           {!user && (
             <Button
               variant="outline"
               size="sm"
-              className="ml-2 text-xs"
+              className="ml-2 whitespace-nowrap text-xs"
               onClick={() => setSignInOpen(true)}
             >
               <LogIn className="mr-1.5 size-3.5" />
@@ -93,8 +105,10 @@ export default function PublicOrgHeader({ org, slug }: PublicOrgHeaderProps) {
           )}
           {user && (
             <Link
-              href={`/org/${slug}/dashboard`}
-              className="ml-2 flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-muted-foreground hover:text-foreground"
+              href={accountHref}
+              aria-label={isOrgAdmin ? "Go to dashboard" : "My membership"}
+              title={isOrgAdmin ? "Dashboard" : "My membership"}
+              className="ml-1 flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <div className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary">
                 {(profile?.displayName || user.displayName || user.email || "U")
@@ -105,13 +119,17 @@ export default function PublicOrgHeader({ org, slug }: PublicOrgHeaderProps) {
           )}
         </nav>
 
-        <button
-          onClick={() => setMenuOpen(!menuOpen)}
-          className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted sm:hidden"
-          aria-label="Toggle navigation menu"
-        >
-          {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-        </button>
+        <div className="flex items-center gap-1 sm:hidden">
+          <ThemeToggle />
+          <button
+            onClick={() => setMenuOpen(!menuOpen)}
+            className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
+            aria-label="Toggle navigation menu"
+            aria-expanded={menuOpen}
+          >
+            {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+        </div>
       </div>
 
       <SignInModal
@@ -121,7 +139,7 @@ export default function PublicOrgHeader({ org, slug }: PublicOrgHeaderProps) {
       />
 
       {menuOpen && (
-        <div className="border-t border-border/40 sm:hidden">
+        <div className="border-t border-border/60 bg-background sm:hidden">
           <nav className="mx-auto max-w-6xl space-y-1 px-4 py-3">
             {links.map((link) => (
               <Link
@@ -138,7 +156,16 @@ export default function PublicOrgHeader({ org, slug }: PublicOrgHeaderProps) {
                 {link.label}
               </Link>
             ))}
-            {!user && (
+            {user ? (
+              <Link
+                href={accountHref}
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <Users className="size-4" />
+                {isOrgAdmin ? "Dashboard" : "My membership"}
+              </Link>
+            ) : (
               <button
                 onClick={() => {
                   setMenuOpen(false);

@@ -1,3 +1,5 @@
+export const ROOM_SHARED_KEY_SCOPE = 'room-shared-v1';
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 

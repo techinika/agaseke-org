@@ -1,6 +1,6 @@
 interface PesapalToken {
   token: string;
-  expiryDate: string;
+  expiryTimestamp: number;
 }
 
 export interface PesapalInitiateParams {
@@ -46,8 +46,9 @@ export interface PesapalTransaction {
 
 let cachedToken: PesapalToken | null = null;
 
-export async function getPesapalToken(baseUrl: string, consumerKey: string, consumerSecret: string): Promise<string> {
-  if (cachedToken && new Date(cachedToken.expiryDate) > new Date()) {
+export async function getPesapalToken(baseUrl: string, consumerKey: string, consumerSecret: string, forceRefresh = false): Promise<string> {
+  // Maintain a 60s expiry safety buffer so cached tokens never fail mid-flight
+  if (!forceRefresh && cachedToken && Date.now() < cachedToken.expiryTimestamp - 60_000) {
     return cachedToken.token;
   }
 
@@ -62,12 +63,13 @@ export async function getPesapalToken(baseUrl: string, consumerKey: string, cons
     throw new Error(`PesaPal token request failed: ${res.status} ${errorBody.slice(0, 300)}`);
   }
 
-  const data = await res.json();
+  const data = (await res.json()) as { token?: string; expiryDate?: string; error?: { message?: string } };
   if (data.error || !data.token) {
     throw new Error(`PesaPal token error: ${data.error?.message || 'unknown'}`);
   }
 
-  cachedToken = { token: data.token, expiryDate: data.expiryDate };
+  const expiryMs = data.expiryDate ? new Date(data.expiryDate).getTime() : Date.now() + 5 * 60_000;
+  cachedToken = { token: data.token, expiryTimestamp: Number.isFinite(expiryMs) ? expiryMs : Date.now() + 5 * 60_000 };
   return data.token;
 }
 
@@ -77,32 +79,40 @@ export async function initiatePayment(
   consumerSecret: string,
   params: PesapalInitiateParams
 ): Promise<PesapalInitiateResponse> {
-  const token = await getPesapalToken(baseUrl, consumerKey, consumerSecret);
+  const submit = async (token: string) =>
+    fetch(`${baseUrl}/api/Transactions/SubmitOrderRequest`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        id: params.id,
+        currency: params.currency,
+        amount: params.amount,
+        description: params.description,
+        callback_url: params.callbackUrl,
+        notification_id: params.notificationId,
+        billing_address: params.billingAddress,
+      }),
+    });
 
-  const res = await fetch(`${baseUrl}/api/Transactions/SubmitOrderRequest`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      id: params.id,
-      currency: params.currency,
-      amount: params.amount,
-      description: params.description,
-      callback_url: params.callbackUrl,
-      notification_id: params.notificationId,
-      billing_address: params.billingAddress,
-    }),
-  });
+  let token = await getPesapalToken(baseUrl, consumerKey, consumerSecret);
+  let res = await submit(token);
+
+  if (res.status === 401) {
+    cachedToken = null;
+    token = await getPesapalToken(baseUrl, consumerKey, consumerSecret, true);
+    res = await submit(token);
+  }
 
   if (!res.ok) {
     const errorBody = await res.text();
     throw new Error(`PesaPal payment initiation failed: ${res.status} ${errorBody.slice(0, 300)}`);
   }
 
-  const data: PesapalInitiateResponse = await res.json();
+  const data = (await res.json()) as PesapalInitiateResponse;
   if (data.error || !data.redirect_url) {
     throw new Error(`PesaPal initiation error: ${JSON.stringify(data.error || 'No redirect URL')}`);
   }
@@ -116,21 +126,29 @@ export async function verifyTransaction(
   consumerSecret: string,
   orderTrackingId: string
 ): Promise<PesapalTransaction> {
-  const token = await getPesapalToken(baseUrl, consumerKey, consumerSecret);
+  const verify = async (token: string) =>
+    fetch(
+      `${baseUrl}/api/Transactions/GetTransactionStatus?orderTrackingId=${encodeURIComponent(orderTrackingId)}`,
+      {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
 
-  const res = await fetch(
-    `${baseUrl}/api/Transactions/GetTransactionStatus?orderTrackingId=${encodeURIComponent(orderTrackingId)}`,
-    {
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-    }
-  );
+  let token = await getPesapalToken(baseUrl, consumerKey, consumerSecret);
+  let res = await verify(token);
+
+  if (res.status === 401) {
+    cachedToken = null;
+    token = await getPesapalToken(baseUrl, consumerKey, consumerSecret, true);
+    res = await verify(token);
+  }
 
   if (!res.ok) {
     throw new Error(`PesaPal verification failed: ${res.status}`);
   }
 
-  return res.json();
+  return res.json() as Promise<PesapalTransaction>;
 }
