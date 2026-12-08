@@ -2,20 +2,28 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { format } from 'date-fns';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { PageHeader } from '@/components/shared/page-header';
-import { Check, Crown, Users, ArrowUp, ArrowDown, Loader2, CreditCard, AlertTriangle, Tag } from 'lucide-react';
+import {
+  PrintPreviewDialog,
+  toPrintableOrg,
+  type PrintableDocumentData,
+} from '@/components/shared/printable-document';
+import { Check, Crown, Users, ArrowUp, ArrowDown, Loader2, CreditCard, AlertTriangle, Tag, Printer } from 'lucide-react';
 import {
   SUBSCRIPTION_PRICING,
   type SubscriptionPlan,
   MULTI_MONTH_DISCOUNT_RATE,
   MIN_MONTHS_FOR_DISCOUNT,
   MAX_SUBSCRIPTION_MONTHS,
+  CURRENCY,
 } from '@/lib/constants';
 import { useAuthStore } from '@/store/auth-store';
+import { useOrganizationBySlug } from '@/hooks/use-organization';
 import { WORKERS } from '@/lib/workers';
 
 const planOrder: SubscriptionPlan[] = ['starter', 'growth', 'enterprise'];
@@ -48,12 +56,14 @@ export default function SubscriptionPage() {
   const router = useRouter();
   const slug = params.slug as string;
   const { user } = useAuthStore();
+  const { data: org } = useOrganizationBySlug(slug);
   const [currentPlan, setCurrentPlan] = useState<SubscriptionPlan>('starter');
   const [currentMonths, setCurrentMonths] = useState(1);
   const [currentEndDate, setCurrentEndDate] = useState<string>('');
   const [memberCount, setMemberCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [months, setMonths] = useState(1);
+  const [printDoc, setPrintDoc] = useState<PrintableDocumentData | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -130,12 +140,80 @@ export default function SubscriptionPage() {
 
   const currentPricing = calculatePrice(currentPlan, currentMonths);
 
+  function handlePrintStatement() {
+    const orgMeta = toPrintableOrg(org, slug);
+    setPrintDoc({
+      docType: 'Subscription Statement',
+      docNumber: `SUB-${format(new Date(), 'yyyyMMdd')}`,
+      issuedAt: format(new Date(), 'MMM d, yyyy'),
+      status: 'Active',
+      org: orgMeta,
+      billTo: {
+        label: 'Subscriber Organization',
+        name: orgMeta.name,
+        email: orgMeta.contactEmail,
+      },
+      metadata: [
+        { label: 'Active Plan', value: `${plan.label} Plan` },
+        { label: 'Term Length', value: `${currentMonths} month${currentMonths > 1 ? 's' : ''}` },
+        {
+          label: 'Renewal / Expiry',
+          value: currentEndDate
+            ? new Date(currentEndDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+            : 'Ongoing',
+        },
+        { label: 'Platform Fee Rate', value: `${(plan.platformFeeRate * 100).toFixed(0)}% per transaction` },
+      ],
+      summaryMetrics: [
+        { label: 'Plan Tier', value: plan.label },
+        {
+          label: 'Billing Total',
+          value: currentPricing.total === 0 ? 'Free' : `$${formatPrice(currentPricing.total)}`,
+        },
+        {
+          label: 'Active Members',
+          value: `${memberCount.toLocaleString()} / ${hasFiniteLimit ? plan.maxMembers.toLocaleString() : 'Unlimited'}`,
+        },
+        { label: 'Fee Rate', value: `${(plan.platformFeeRate * 100).toFixed(0)}%` },
+      ],
+      lineItems: [
+        {
+          description: `Quorum ${plan.label} Organization Plan`,
+          detail: `Capacity up to ${hasFiniteLimit ? `${plan.maxMembers.toLocaleString()} members` : 'unlimited members'} · White-labeled pages & SMTP`,
+          quantity: `${currentMonths} mo`,
+          amount: currentPricing.subtotal === 0 ? `0 ${CURRENCY}` : `${formatPrice(currentPricing.subtotal)} ${CURRENCY}`,
+        },
+      ],
+      totals: [
+        ...(currentPricing.hasDiscount
+          ? [
+              {
+                label: `Multi-month discount (${(MULTI_MONTH_DISCOUNT_RATE * 100).toFixed(0)}%)`,
+                value: `-${formatPrice(currentPricing.discountAmount)} ${CURRENCY}`,
+              },
+            ]
+          : []),
+        {
+          label: 'Total Plan Charge',
+          value: currentPricing.total === 0 ? `0 ${CURRENCY}` : `${formatPrice(currentPricing.total)} ${CURRENCY}`,
+          bold: true,
+        },
+      ],
+    });
+  }
+
   return (
     <div className="space-y-8">
       <PageHeader
         eyebrow="Billing"
         title="Subscription"
         description="Manage plan capacity, platform fee rates, and multi-month commitments"
+        action={
+          <Button variant="outline" size="sm" onClick={handlePrintStatement} className="whitespace-nowrap">
+            <Printer className="size-4" />
+            Print statement
+          </Button>
+        }
       />
 
       <Card>
@@ -386,6 +464,8 @@ export default function SubscriptionPage() {
           </div>
         </CardContent>
       </Card>
+
+      <PrintPreviewDialog document={printDoc} onClose={() => setPrintDoc(null)} />
     </div>
   );
 }

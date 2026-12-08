@@ -18,8 +18,8 @@ export async function generateMetadata({ params }: OrgLayoutProps): Promise<Meta
     title: org.name,
     description: org.description || `${org.name} - ${org.category} organization on Quorum.`,
     icons: org.logoURL
-      ? { icon: org.logoURL, apple: org.logoURL }
-      : undefined,
+      ? { icon: org.logoURL, shortcut: org.logoURL, apple: org.logoURL }
+      : { icon: '/favicon.svg' },
     openGraph: {
       title: org.name,
       description: org.description || `${org.name} on Quorum.`,

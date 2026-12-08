@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
+import { QuorumLogo } from '@/components/shared/quorum-logo';
 
 export function PublicFooter() {
   return (
@@ -7,8 +8,8 @@ export function PublicFooter() {
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-4">
           <div className="md:col-span-2">
-            <Link href="/" className="font-display text-xl font-bold tracking-tight text-foreground">
-              Quorum<span className="text-primary">.</span>
+            <Link href="/" className="inline-flex items-center">
+              <QuorumLogo size="sm" />
             </Link>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
               White-labeled membership management, campaign fundraising, and encrypted community rooms for civic organizations.

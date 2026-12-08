@@ -2,14 +2,22 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { CheckCircle2, XCircle, Loader2, ArrowLeft, Clock, CreditCard } from 'lucide-react';
+import { format } from 'date-fns';
+import { CheckCircle2, XCircle, Loader2, ArrowLeft, Clock, CreditCard, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { OrgCheckoutLayout } from '@/components/shared/org-checkout-layout';
 import { OrgNotFound } from '@/components/shared/org-not-found';
+import {
+  PrintPreviewDialog,
+  toPrintableOrg,
+  type PrintableDocumentData,
+} from '@/components/shared/printable-document';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
+import { useAuthStore } from '@/store/auth-store';
 import { WORKERS } from '@/lib/workers';
+import { CURRENCY } from '@/lib/constants';
 import type { OrgServerData } from '@/lib/firebase/server';
 import type { Organization } from '@/types/organization';
 
@@ -21,12 +29,14 @@ interface PaymentReturnClientProps {
 export default function PaymentReturnClient({ slug, initialOrg }: PaymentReturnClientProps) {
   const { depositId, type } = useParams<{ depositId: string; type: string }>();
   const router = useRouter();
+  const { user } = useAuthStore();
   const { data: queryOrg, isLoading: orgLoading } = useOrganizationBySlug(slug);
   const org = (queryOrg ?? initialOrg) as Organization | null | undefined;
 
   const [status, setStatus] = useState<'checking' | 'success' | 'failed' | 'processing'>('checking');
   const [errorMessage, setErrorMessage] = useState('');
   const [finalized, setFinalized] = useState(false);
+  const [printDoc, setPrintDoc] = useState<PrintableDocumentData | null>(null);
   const paymentType = type === 'membership' ? 'membership' : 'donation';
 
   useEffect(() => {
@@ -71,7 +81,7 @@ export default function PaymentReturnClient({ slug, initialOrg }: PaymentReturnC
     return () => { cancelled = true; };
   }, [depositId, finalized, paymentType]);
 
-  if (orgLoading) {
+  if (orgLoading && !org) {
     return (
       <div className="mx-auto max-w-lg px-4 py-12">
         <Skeleton className="h-96 rounded-xl" />
@@ -81,6 +91,45 @@ export default function PaymentReturnClient({ slug, initialOrg }: PaymentReturnC
 
   if (!org) {
     return <OrgNotFound icon={CreditCard} />;
+  }
+
+  function handlePrintReceipt() {
+    const orgMeta = toPrintableOrg(org, slug);
+    const today = format(new Date(), 'MMM d, yyyy');
+    setPrintDoc({
+      docType: paymentType === 'donation' ? 'Donation Receipt' : 'Membership Receipt',
+      docNumber: `RCP-${(depositId || 'CONFIRMED').slice(0, 12).toUpperCase()}`,
+      issuedAt: today,
+      status: 'Confirmed',
+      org: orgMeta,
+      billTo: user
+        ? {
+            label: paymentType === 'donation' ? 'Supporter' : 'Member',
+            name: user.displayName || user.email || 'Supporter',
+            email: user.email || undefined,
+          }
+        : undefined,
+      metadata: [
+        { label: 'Payment Reference', value: depositId },
+        { label: 'Category', value: paymentType === 'donation' ? 'Charitable Contribution' : 'Membership Dues' },
+        { label: 'Method', value: 'Card (PesaPal)' },
+        { label: 'Currency', value: CURRENCY },
+      ],
+      lineItems: [
+        {
+          description:
+            paymentType === 'donation'
+              ? `Verified Contribution to ${orgMeta.name}`
+              : `Verified Membership Payment — ${orgMeta.name}`,
+          detail: `Order reference ${depositId}`,
+          quantity: '1',
+          amount: 'Settled',
+        },
+      ],
+      notes: [
+        `Payment confirmed on ${today}. Thank you for supporting ${orgMeta.name}.`,
+      ],
+    });
   }
 
   return (
@@ -117,9 +166,15 @@ export default function PaymentReturnClient({ slug, initialOrg }: PaymentReturnC
               <p className="text-sm text-muted-foreground">
                 {org.name} greatly appreciates your support.
               </p>
-              <Button onClick={() => router.push(`/org/${slug}`)}>
-                Back to {org.name}
-              </Button>
+              <div className="flex flex-wrap justify-center gap-3">
+                <Button variant="outline" onClick={handlePrintReceipt}>
+                  <Printer className="size-4" />
+                  Print receipt
+                </Button>
+                <Button onClick={() => router.push(`/org/${slug}`)}>
+                  Back to {org.name}
+                </Button>
+              </div>
             </CardContent>
           </Card>
         )}
@@ -172,6 +227,8 @@ export default function PaymentReturnClient({ slug, initialOrg }: PaymentReturnC
           </Card>
         )}
       </div>
+
+      <PrintPreviewDialog document={printDoc} onClose={() => setPrintDoc(null)} />
     </OrgCheckoutLayout>
   );
 }

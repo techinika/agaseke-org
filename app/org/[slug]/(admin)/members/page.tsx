@@ -96,6 +96,7 @@ export default function MembersPage() {
             tiers={tiers ?? []}
             memberships={memberships ?? []}
             isLoading={membersLoading}
+            org={org}
           />
         </TabsContent>
 

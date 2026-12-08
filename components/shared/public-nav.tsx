@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { MobileNav } from '@/components/shared/mobile-nav';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { TopUserMenu } from '@/components/shared/top-user-menu';
+import { QuorumLogo } from '@/components/shared/quorum-logo';
 import { useAuthStore } from '@/store/auth-store';
 
 const navLinks = [
@@ -22,9 +23,7 @@ export function PublicNav() {
       <header className="sticky top-0 z-50 w-full border-b border-border/80 bg-background/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 md:h-16 lg:px-8">
           <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-            <span className="font-display text-xl font-bold tracking-tight text-foreground">
-              Quorum<span className="text-primary">.</span>
-            </span>
+            <QuorumLogo size="sm" />
           </Link>
 
           <nav className="hidden items-center gap-7 md:flex">

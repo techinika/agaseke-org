@@ -45,6 +45,7 @@ import { logOut } from "@/lib/firebase/auth";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { TopUserMenu } from "@/components/shared/top-user-menu";
+import { QuorumLogo } from "@/components/shared/quorum-logo";
 import { toast } from "sonner";
 
 export default function MyOrganizationsPage() {
@@ -100,8 +101,8 @@ export default function MyOrganizationsPage() {
     <div className="min-h-screen bg-background pb-20 md:pb-0">
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 md:h-16 lg:px-8">
-          <Link href="/" className="font-display text-xl font-bold tracking-tight">
-            Quorum<span className="text-primary">.</span>
+          <Link href="/" className="inline-flex items-center">
+            <QuorumLogo size="sm" />
           </Link>
           <div className="flex items-center gap-2">
             {profile?.isAdmin && (

@@ -23,48 +23,59 @@ import { format, startOfMonth } from 'date-fns';
 
 interface FinanceChartsProps {
   transactions: Transaction[];
+  brandColor?: string | null;
 }
 
-const COLORS = ['#FF0000', '#16a34a', '#888888', '#111111'];
+export function FinanceCharts({ transactions, brandColor }: FinanceChartsProps) {
+  const accent = brandColor || '#FF0000';
+  const pieColors = [accent, '#16a34a'];
 
-export function FinanceCharts({ transactions }: FinanceChartsProps) {
   const monthlyData = useMemo(() => {
-    const byMonth = new Map<string, { membership: number; donation: number }>();
+    const byMonth = new Map<number, { ts: number; month: string; membership: number; donation: number }>();
     transactions.forEach((txn) => {
-      if (txn.status !== 'completed' || !txn.createdAt?.toDate) return;
-      const key = format(startOfMonth(txn.createdAt.toDate()), 'MMM yyyy');
-      const existing = byMonth.get(key) ?? { membership: 0, donation: 0 };
+      if (txn.status !== 'completed' || txn.type === 'subscription' || !txn.createdAt?.toDate) return;
+      const monthDate = startOfMonth(txn.createdAt.toDate());
+      const ts = monthDate.getTime();
+      const existing = byMonth.get(ts) ?? {
+        ts,
+        month: format(monthDate, 'MMM yyyy'),
+        membership: 0,
+        donation: 0,
+      };
+      const value = txn.orgReceives ?? txn.amount;
       if (txn.type === 'membership') {
-        existing.membership += txn.amount;
-      } else {
-        existing.donation += txn.amount;
+        existing.membership = Math.round((existing.membership + value) * 100) / 100;
+      } else if (txn.type === 'donation') {
+        existing.donation = Math.round((existing.donation + value) * 100) / 100;
       }
-      byMonth.set(key, existing);
+      byMonth.set(ts, existing);
     });
-    return Array.from(byMonth.entries())
-      .map(([month, data]) => ({ month, ...data }))
+    return Array.from(byMonth.values())
+      .sort((a, b) => a.ts - b.ts)
       .slice(-6);
   }, [transactions]);
 
   const typeData = useMemo(() => {
     const membership = transactions
       .filter((t) => t.status === 'completed' && t.type === 'membership')
-      .reduce((sum, t) => sum + t.amount, 0);
+      .reduce((sum, t) => sum + (t.orgReceives ?? t.amount), 0);
     const donation = transactions
       .filter((t) => t.status === 'completed' && t.type === 'donation')
-      .reduce((sum, t) => sum + t.amount, 0);
+      .reduce((sum, t) => sum + (t.orgReceives ?? t.amount), 0);
     return [
-      { name: 'Memberships', value: membership },
-      { name: 'Donations', value: donation },
+      { name: 'Memberships', value: Math.round(membership * 100) / 100 },
+      { name: 'Donations', value: Math.round(donation * 100) / 100 },
     ];
   }, [transactions]);
 
-  if (transactions.length === 0) {
+  const hasSettledData = typeData[0].value > 0 || typeData[1].value > 0;
+
+  if (!hasSettledData) {
     return (
       <EmptyState
         icon={BarChart3}
-        title="No transaction charts yet"
-        description="Monthly revenue and contribution breakdowns appear automatically once your first transactions settle."
+        title="No settled transaction charts yet"
+        description="Monthly revenue and contribution breakdowns appear automatically once your first member or donor payments settle."
       />
     );
   }
@@ -73,7 +84,7 @@ export function FinanceCharts({ transactions }: FinanceChartsProps) {
     <div className="grid gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle className="font-display text-lg">Revenue by Month</CardTitle>
+          <CardTitle className="font-display text-lg">Net Revenue by Month</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="h-72">
@@ -85,7 +96,7 @@ export function FinanceCharts({ transactions }: FinanceChartsProps) {
                 <Tooltip
                   formatter={(value: number) => [`${value.toLocaleString()} ${CURRENCY}`, undefined]}
                 />
-                <Bar dataKey="membership" name="Memberships" fill="#FF0000" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="membership" name="Memberships" fill={accent} radius={[4, 4, 0, 0]} />
                 <Bar dataKey="donation" name="Donations" fill="#16a34a" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -111,7 +122,7 @@ export function FinanceCharts({ transactions }: FinanceChartsProps) {
                   dataKey="value"
                 >
                   {typeData.map((_, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index]} />
+                    <Cell key={`cell-${index}`} fill={pieColors[index]} />
                   ))}
                 </Pie>
                 <Tooltip

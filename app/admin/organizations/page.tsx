@@ -28,6 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/shared/page-header';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { TopUserMenu } from '@/components/shared/top-user-menu';
+import { QuorumLogo } from '@/components/shared/quorum-logo';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
@@ -184,8 +185,8 @@ export default function AdminOrganizationsPage() {
       <div className="flex min-h-screen flex-col bg-background pb-20 md:pb-0">
         <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur-md">
           <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4 sm:px-6 md:h-16">
-            <Link href="/" className="font-display text-xl font-bold tracking-tight">
-              Quorum<span className="text-primary">.</span>
+            <Link href="/" className="inline-flex items-center">
+              <QuorumLogo size="sm" />
             </Link>
             <div className="flex items-center gap-2">
               <ThemeToggle />
@@ -311,8 +312,8 @@ export default function AdminOrganizationsPage() {
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 md:h-16 lg:px-8">
           <div className="flex items-center gap-2.5">
-            <Link href="/" className="font-display text-xl font-bold tracking-tight">
-              Quorum<span className="text-primary">.</span>
+            <Link href="/" className="shrink-0">
+              <QuorumLogo size="sm" />
             </Link>
             <span className="border-l border-border/80 pl-2.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
               Super Admin

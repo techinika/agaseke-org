@@ -1,14 +1,20 @@
 'use client';
 
+import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { CheckCircle2, CreditCard, RefreshCw, ArrowRight } from 'lucide-react';
+import { CheckCircle2, CreditCard, RefreshCw, ArrowRight, Printer } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/shared/page-header';
 import { EmptyState } from '@/components/shared/empty-state';
+import {
+  PrintPreviewDialog,
+  toPrintableOrg,
+  type PrintableDocumentData,
+} from '@/components/shared/printable-document';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
 import { useAuthStore } from '@/store/auth-store';
 import { useUserMembership } from '@/hooks/use-memberships';
@@ -18,12 +24,13 @@ import { CURRENCY } from '@/lib/constants';
 
 export default function MyMembershipPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { user } = useAuthStore();
+  const { user, profile } = useAuthStore();
   const { data: org, isLoading: orgLoading } = useOrganizationBySlug(slug);
   const { data: membership, isLoading: membershipLoading } = useUserMembership(org?.id ?? '', user?.uid ?? '');
   const { data: tiers } = useTiers(org?.id ?? '');
   const tier = tiers?.find((t) => t.id === membership?.tierId);
   const isLoading = orgLoading || membershipLoading;
+  const [printDoc, setPrintDoc] = useState<PrintableDocumentData | null>(null);
 
   if (isLoading) {
     return (
@@ -66,12 +73,68 @@ export default function MyMembershipPage() {
     );
   }
 
+  function handlePrintInvoice() {
+    if (!membership || !tier || !user) return;
+    const orgMeta = toPrintableOrg(org, slug);
+    const amountPaid = membership.amount ?? tier.price;
+    const started = membership.startDate?.toDate
+      ? format(membership.startDate.toDate(), 'MMM d, yyyy')
+      : format(new Date(), 'MMM d, yyyy');
+    const renews = membership.renewsAt?.toDate
+      ? format(membership.renewsAt.toDate(), 'MMM d, yyyy')
+      : 'One-time';
+
+    setPrintDoc({
+      docType: 'Membership Invoice',
+      docNumber: `MBR-${(membership.depositId || membership.id).slice(0, 12).toUpperCase()}`,
+      issuedAt: started,
+      status: membership.status,
+      org: orgMeta,
+      billTo: {
+        label: 'Member',
+        name: profile?.displayName || user.displayName || user.email || 'Member',
+        email: user.email || undefined,
+      },
+      metadata: [
+        { label: 'Tier', value: tier.name },
+        { label: 'Billing Cycle', value: tier.billingCycle === 'one_time' ? 'One-time' : tier.billingCycle },
+        { label: 'Member Since', value: started },
+        { label: 'Next Renewal', value: renews },
+      ],
+      lineItems: [
+        {
+          description: `${tier.name} Membership — ${orgMeta.name}`,
+          detail: tier.description || 'Organization membership dues',
+          quantity: '1',
+          amount: `${amountPaid.toLocaleString()} ${CURRENCY}`,
+        },
+      ],
+      totals: [
+        {
+          label: 'Total Membership Dues',
+          value: `${amountPaid.toLocaleString()} ${CURRENCY}`,
+          bold: true,
+        },
+      ],
+      notes:
+        tier.benefits.length > 0
+          ? [`Included benefits: ${tier.benefits.join(' · ')}`]
+          : undefined,
+    });
+  }
+
   return (
     <div className="mx-auto max-w-2xl py-8 space-y-8">
       <PageHeader
         eyebrow="Membership"
         title="My Membership"
         description={org?.name || undefined}
+        action={
+          <Button variant="outline" size="sm" onClick={handlePrintInvoice} className="whitespace-nowrap">
+            <Printer className="size-4" />
+            Print invoice
+          </Button>
+        }
       />
 
       <Card>
@@ -143,6 +206,8 @@ export default function MyMembershipPage() {
           )}
         </CardContent>
       </Card>
+
+      <PrintPreviewDialog document={printDoc} onClose={() => setPrintDoc(null)} />
     </div>
   );
 }

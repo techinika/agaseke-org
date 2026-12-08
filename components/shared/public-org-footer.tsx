@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
+import { QuorumLogo } from '@/components/shared/quorum-logo';
 
 export default function PublicOrgFooter() {
   return (
@@ -9,12 +10,10 @@ export default function PublicOrgFooter() {
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 md:justify-center lg:px-8">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex items-center gap-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           <span>Powered by</span>
-          <span className="font-display font-semibold text-foreground">
-            Quorum<span className="text-primary">.</span>
-          </span>
+          <QuorumLogo size="xs" />
         </Link>
         <ThemeToggle showLabel className="md:hidden" />
       </div>

@@ -155,7 +155,7 @@ export default function DonationsPage() {
         </Card>
       )}
 
-      <DonationTable donations={activeDonations} isLoading={isLoading} />
+      <DonationTable donations={activeDonations} isLoading={isLoading} org={org} />
     </div>
   );
 }

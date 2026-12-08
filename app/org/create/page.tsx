@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { TopUserMenu } from '@/components/shared/top-user-menu';
+import { QuorumLogo } from '@/components/shared/quorum-logo';
 import { useAuthStore } from '@/store/auth-store';
 import { addDocument, setDocument, queryDocuments } from '@/lib/firebase/firestore';
 import { COLLECTIONS, CATEGORIES, COUNTRIES } from '@/lib/constants';
@@ -162,8 +163,8 @@ export default function CreateOrgPage() {
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-4 px-4 sm:px-6 md:h-16">
           <div className="flex items-center gap-3">
-            <Link href="/" className="font-display text-xl font-bold tracking-tight">
-              Quorum<span className="text-primary">.</span>
+            <Link href="/" className="inline-flex items-center">
+              <QuorumLogo size="sm" />
             </Link>
             <Link
               href="/org"

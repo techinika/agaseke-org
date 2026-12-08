@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="86" fill="#FF0000"/>
-  <text x="256" y="352" text-anchor="middle" font-size="288" font-family="sans-serif" font-weight="bold" fill="white">Q</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" fill="#FF0000"/>
+  <circle cx="242" cy="242" r="102" stroke="#FFFFFF" stroke-width="42"/>
+  <path d="M272 272L364 364" stroke="#FFFFFF" stroke-width="44" stroke-linecap="round"/>
+  <circle cx="242" cy="242" r="28" fill="#FFFFFF"/>
 </svg>

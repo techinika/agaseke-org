@@ -7,7 +7,8 @@ import { brandColorValues } from '@/lib/utils';
 const DEFAULT_FAVICON = '/favicon.svg';
 
 interface BrandColorWrapperProps {
-  org: Organization;
+  org: Pick<Organization, 'brandColor' | 'logoURL'>;
+  applyColors?: boolean;
   children: ReactNode;
 }
 
@@ -15,13 +16,16 @@ const DEFAULT_PRIMARY = '#FF0000';
 const DEFAULT_PRIMARY_FOREGROUND = '#ffffff';
 
 function setFavicon(url: string) {
-  let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-  if (!link) {
-    link = document.createElement('link');
-    link.rel = 'icon';
-    document.head.appendChild(link);
+  const rels = ['icon', 'shortcut icon', 'apple-touch-icon'];
+  for (const rel of rels) {
+    let link = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = rel;
+      document.head.appendChild(link);
+    }
+    link.href = url;
   }
-  link.href = url;
 }
 
 function setRootCSSVars(primary: string, primaryForeground: string) {
@@ -34,15 +38,27 @@ function restoreRootCSSVars() {
   document.documentElement.style.removeProperty('--primary-foreground');
 }
 
-export function BrandColorWrapper({ org, children }: BrandColorWrapperProps) {
+export function OrgFaviconSync({ logoURL }: { logoURL?: string | null }) {
   useEffect(() => {
-    if (org.logoURL) {
-      setFavicon(org.logoURL);
-    }
+    setFavicon(logoURL || DEFAULT_FAVICON);
+    return () => setFavicon(DEFAULT_FAVICON);
+  }, [logoURL]);
+
+  return null;
+}
+
+export function BrandColorWrapper({
+  org,
+  applyColors = true,
+  children,
+}: BrandColorWrapperProps) {
+  useEffect(() => {
+    setFavicon(org.logoURL || DEFAULT_FAVICON);
     return () => setFavicon(DEFAULT_FAVICON);
   }, [org.logoURL]);
 
   useEffect(() => {
+    if (!applyColors) return;
     if (org.brandColor) {
       const { primary, primaryForeground } = brandColorValues(org.brandColor);
       setRootCSSVars(primary, primaryForeground);
@@ -50,7 +66,7 @@ export function BrandColorWrapper({ org, children }: BrandColorWrapperProps) {
       setRootCSSVars(DEFAULT_PRIMARY, DEFAULT_PRIMARY_FOREGROUND);
     }
     return () => restoreRootCSSVars();
-  }, [org.brandColor]);
+  }, [org.brandColor, applyColors]);
 
   return <>{children}</>;
 }

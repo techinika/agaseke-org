@@ -2,10 +2,19 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, XCircle, Loader2, ArrowLeft, Clock } from 'lucide-react';
+import { format } from 'date-fns';
+import { CheckCircle2, XCircle, Loader2, ArrowLeft, Clock, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { OrgFaviconSync } from '@/components/shared/brand-color-wrapper';
+import {
+  PrintPreviewDialog,
+  toPrintableOrg,
+  type PrintableDocumentData,
+} from '@/components/shared/printable-document';
+import { useOrganizationBySlug } from '@/hooks/use-organization';
 import { WORKERS } from '@/lib/workers';
+import { CURRENCY } from '@/lib/constants';
 
 interface SubscriptionReturnClientProps {
   slug: string;
@@ -14,9 +23,11 @@ interface SubscriptionReturnClientProps {
 
 export function SubscriptionReturnClient({ slug, orderId }: SubscriptionReturnClientProps) {
   const router = useRouter();
+  const { data: org } = useOrganizationBySlug(slug);
   const [status, setStatus] = useState<'checking' | 'success' | 'failed' | 'processing'>('checking');
   const [errorMessage, setErrorMessage] = useState('');
   const [finalized, setFinalized] = useState(false);
+  const [printDoc, setPrintDoc] = useState<PrintableDocumentData | null>(null);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelledRef = useRef(false);
 
@@ -89,8 +100,43 @@ export function SubscriptionReturnClient({ slug, orderId }: SubscriptionReturnCl
     };
   }, [orderId, finalized]);
 
+  function handlePrintInvoice() {
+    const orgMeta = toPrintableOrg(org, slug);
+    const today = format(new Date(), 'MMM d, yyyy');
+    setPrintDoc({
+      docType: 'Subscription Payment Invoice',
+      docNumber: `SUB-${(orderId || 'CONFIRMED').slice(0, 12).toUpperCase()}`,
+      issuedAt: today,
+      status: 'Paid',
+      org: orgMeta,
+      billTo: {
+        label: 'Subscriber Organization',
+        name: orgMeta.name,
+        email: orgMeta.contactEmail,
+      },
+      metadata: [
+        { label: 'Order Reference', value: orderId },
+        { label: 'Plan Tier', value: org?.subscriptionPlan ? org.subscriptionPlan.toUpperCase() : 'Updated Plan' },
+        { label: 'Payment Method', value: 'Card (PesaPal)' },
+        { label: 'Currency', value: CURRENCY },
+      ],
+      lineItems: [
+        {
+          description: `Organization Subscription Activation — ${orgMeta.name}`,
+          detail: `Order ID ${orderId}`,
+          quantity: org?.subscriptionMonths ? `${org.subscriptionMonths} mo` : '1 term',
+          amount: 'Settled',
+        },
+      ],
+      notes: [
+        'Updated member capacity and platform fee tier are active immediately.',
+      ],
+    });
+  }
+
   return (
     <div className="mx-auto max-w-lg px-4 py-14">
+      <OrgFaviconSync logoURL={org?.logoURL ?? null} />
       {status === 'checking' && (
         <Card className="text-center">
           <CardHeader>
@@ -116,9 +162,15 @@ export function SubscriptionReturnClient({ slug, orderId }: SubscriptionReturnCl
             <p className="text-sm text-muted-foreground">
               Thank you for subscribing. Your updated capacity and reduced fee rate are active immediately.
             </p>
-            <Button onClick={() => router.push(`/org/${slug}/subscription`)}>
-              Back to subscription
-            </Button>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button variant="outline" onClick={handlePrintInvoice}>
+                <Printer className="size-4" />
+                Print invoice
+              </Button>
+              <Button onClick={() => router.push(`/org/${slug}/subscription`)}>
+                Back to subscription
+              </Button>
+            </div>
           </CardContent>
         </Card>
       )}
@@ -165,6 +217,8 @@ export function SubscriptionReturnClient({ slug, orderId }: SubscriptionReturnCl
           </CardContent>
         </Card>
       )}
+
+      <PrintPreviewDialog document={printDoc} onClose={() => setPrintDoc(null)} />
     </div>
   );
 }

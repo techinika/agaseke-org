@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
+import { QuorumLogo } from '@/components/shared/quorum-logo';
 
 interface AuthSplitShellProps {
   title: string;
@@ -15,8 +16,8 @@ export function AuthSplitShell({ title, subtitle, children, footer }: AuthSplitS
     <div className="grid min-h-screen bg-background lg:grid-cols-12">
       <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-border/80 bg-zinc-950 p-10 text-white lg:col-span-5 lg:flex">
         <div className="relative z-10 flex items-center justify-between">
-          <Link href="/" className="font-display text-2xl font-bold tracking-tight text-white">
-            Quorum<span className="text-primary">.</span>
+          <Link href="/" className="inline-flex items-center">
+            <QuorumLogo size="md" wordmarkClassName="text-white" />
           </Link>
         </div>
 
@@ -52,8 +53,8 @@ export function AuthSplitShell({ title, subtitle, children, footer }: AuthSplitS
 
         <div className="mx-auto w-full max-w-md">
           <div className="mb-8">
-            <Link href="/" className="mb-6 inline-block font-display text-2xl font-bold tracking-tight lg:hidden">
-              Quorum<span className="text-primary">.</span>
+            <Link href="/" className="mb-6 inline-flex items-center lg:hidden">
+              <QuorumLogo size="md" />
             </Link>
             <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
               {title}

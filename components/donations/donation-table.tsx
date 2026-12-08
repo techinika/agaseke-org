@@ -1,24 +1,40 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { Search, Heart, Download } from 'lucide-react';
+import { Search, Heart, Download, Printer } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/shared/empty-state';
+import {
+  PrintPreviewDialog,
+  toPrintableOrg,
+  type PrintableDocumentData,
+} from '@/components/shared/printable-document';
 import { Donation } from '@/types/donation';
+import type { Organization } from '@/types/organization';
 import { format } from 'date-fns';
 import { CURRENCY } from '@/lib/constants';
+import { downloadCsv } from '@/lib/export-csv';
+import { toast } from 'sonner';
 
 interface DonationTableProps {
   donations: Donation[];
   isLoading: boolean;
+  org?: Organization | null;
 }
 
-export function DonationTable({ donations, isLoading }: DonationTableProps) {
+const frequencyLabels: Record<string, string> = {
+  one_time: 'One-time',
+  monthly: 'Monthly',
+  annual: 'Annual',
+};
+
+export function DonationTable({ donations, isLoading, org }: DonationTableProps) {
   const [search, setSearch] = useState('');
+  const [printDoc, setPrintDoc] = useState<PrintableDocumentData | null>(null);
 
   const totals = useMemo(() => {
     return donations.reduce(
@@ -38,9 +54,123 @@ export function DonationTable({ donations, isLoading }: DonationTableProps) {
     return donations.filter(
       (d) =>
         d.donorName.toLowerCase().includes(q) ||
-        (d.donorEmail && d.donorEmail.toLowerCase().includes(q))
+        (d.donorEmail && d.donorEmail.toLowerCase().includes(q)) ||
+        (d.campaignName && d.campaignName.toLowerCase().includes(q))
     );
   }, [donations, search]);
+
+  function handleExportCsv() {
+    if (filtered.length === 0) {
+      toast.error('No donations to export.');
+      return;
+    }
+    downloadCsv(
+      `${org?.slug || 'org'}-donations-${format(new Date(), 'yyyy-MM-dd')}`,
+      ['Date', 'Donor Name', 'Donor Email', 'Campaign', 'Amount', 'Currency', 'Frequency', 'Status'],
+      filtered.map((d) => [
+        d.createdAt?.toDate ? format(d.createdAt.toDate(), 'yyyy-MM-dd HH:mm') : '',
+        d.donorName,
+        d.donorEmail || '',
+        d.campaignName || 'General fund',
+        d.amount,
+        CURRENCY,
+        frequencyLabels[d.frequency] || d.frequency,
+        d.status,
+      ])
+    );
+    toast.success('Donations exported as CSV');
+  }
+
+  function handlePrintReport() {
+    const orgMeta = toPrintableOrg(org);
+    const filteredTotal = filtered.reduce((sum, d) => sum + d.amount, 0);
+    setPrintDoc({
+      docType: 'Donations Report',
+      docNumber: `DON-RPT-${format(new Date(), 'yyyyMMdd')}`,
+      issuedAt: format(new Date(), 'MMM d, yyyy'),
+      subtitle: search
+        ? `Filtered supporter contributions matching "${search}" (${filtered.length} records)`
+        : `Supporter contributions summary (${filtered.length} records)`,
+      org: orgMeta,
+      summaryMetrics: [
+        { label: 'Report Total', value: `${filteredTotal.toLocaleString()} ${CURRENCY}`, tone: 'success' },
+        { label: 'One-Time Gifts', value: `${totals.oneTime.toLocaleString()} ${CURRENCY}` },
+        { label: 'Recurring Pledges', value: `${(totals.monthly + totals.annual).toLocaleString()} ${CURRENCY}` },
+        { label: 'Contributions', value: filtered.length.toLocaleString() },
+      ],
+      table: {
+        title: 'Supporter Ledger',
+        columns: [
+          { label: 'Date' },
+          { label: 'Donor' },
+          { label: 'Campaign' },
+          { label: 'Frequency' },
+          { label: 'Amount', align: 'right' },
+        ],
+        rows: filtered.map((d) => [
+          d.createdAt?.toDate ? format(d.createdAt.toDate(), 'MMM d, yyyy') : '-',
+          d.donorEmail ? `${d.donorName} (${d.donorEmail})` : d.donorName,
+          d.campaignName || 'General fund',
+          frequencyLabels[d.frequency] || d.frequency,
+          `${d.amount.toLocaleString()} ${CURRENCY}`,
+        ]),
+      },
+    });
+  }
+
+  function handlePrintReceipt(donation: Donation) {
+    const orgMeta = toPrintableOrg(org);
+    const issued = donation.createdAt?.toDate
+      ? format(donation.createdAt.toDate(), 'MMM d, yyyy')
+      : format(new Date(), 'MMM d, yyyy');
+    const fee = donation.platformFee ?? 0;
+
+    setPrintDoc({
+      docType: 'Contribution Receipt',
+      docNumber: `DON-${(donation.depositId || donation.id).slice(0, 12).toUpperCase()}`,
+      issuedAt: issued,
+      status: donation.status,
+      org: orgMeta,
+      billTo: {
+        label: 'Supporter',
+        name: donation.donorName || 'Anonymous Supporter',
+        email: donation.donorEmail || undefined,
+      },
+      metadata: [
+        { label: 'Campaign', value: donation.campaignName || 'General fund' },
+        { label: 'Frequency', value: frequencyLabels[donation.frequency] || donation.frequency },
+        { label: 'Reference', value: donation.depositId || donation.id },
+        { label: 'Currency', value: CURRENCY },
+      ],
+      lineItems: [
+        {
+          description: `Charitable Contribution — ${donation.campaignName || 'General fund'}`,
+          detail: `${frequencyLabels[donation.frequency] || donation.frequency} gift to ${orgMeta.name}`,
+          quantity: '1',
+          amount: `${donation.amount.toLocaleString()} ${CURRENCY}`,
+        },
+      ],
+      totals: [
+        ...(fee > 0
+          ? [
+              { label: 'Processing / Platform Fee', value: `${fee.toLocaleString()} ${CURRENCY}` },
+              {
+                label: 'Net to Organization',
+                value: `${(donation.orgReceives ?? donation.amount).toLocaleString()} ${CURRENCY}`,
+              },
+            ]
+          : []),
+        {
+          label: 'Total Contribution',
+          value: `${donation.amount.toLocaleString()} ${CURRENCY}`,
+          bold: true,
+        },
+      ],
+      notes: [
+        `Thank you for supporting ${orgMeta.name}. Please retain this receipt for your personal records.`,
+      ],
+    });
+  }
 
   if (isLoading) {
     return (
@@ -62,12 +192,6 @@ export function DonationTable({ donations, isLoading }: DonationTableProps) {
     );
   }
 
-  const frequencyLabels: Record<string, string> = {
-    one_time: 'One-time',
-    monthly: 'Monthly',
-    annual: 'Annual',
-  };
-
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 divide-y overflow-hidden rounded-lg border border-border/80 bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
@@ -87,23 +211,84 @@ export function DonationTable({ donations, isLoading }: DonationTableProps) {
         ))}
       </div>
 
-      <div className="flex gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search by donor name or email..."
+            placeholder="Search by donor name, email, or campaign..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9"
           />
         </div>
-        <Button variant="outline" disabled>
-          <Download className="mr-2 size-4" />
-          Export
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={handleExportCsv} className="whitespace-nowrap">
+            <Download className="size-4" />
+            Export CSV
+          </Button>
+          <Button variant="outline" onClick={handlePrintReport} className="whitespace-nowrap">
+            <Printer className="size-4" />
+            Print report
+          </Button>
+        </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-border/80 bg-card">
+      {/* Mobile cards */}
+      <div className="space-y-3 md:hidden">
+        {filtered.map((donation) => (
+          <div
+            key={donation.id}
+            className="rounded-lg border border-border/80 bg-card p-3.5 space-y-2.5"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate font-medium">{donation.donorName}</p>
+                {donation.donorEmail && (
+                  <p className="truncate text-xs text-muted-foreground">{donation.donorEmail}</p>
+                )}
+              </div>
+              <Badge
+                variant={donation.status === 'active' ? 'default' : 'outline'}
+                className={
+                  donation.status === 'active'
+                    ? 'bg-success text-success-foreground capitalize shrink-0'
+                    : donation.status === 'cancelled'
+                      ? 'bg-destructive/10 text-destructive capitalize shrink-0'
+                      : 'capitalize shrink-0'
+                }
+              >
+                {donation.status}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground truncate">
+              {donation.campaignName || 'General fund'} · {frequencyLabels[donation.frequency] || donation.frequency}
+            </p>
+            <div className="flex items-center justify-between border-t border-border/60 pt-2">
+              <div>
+                <p className="font-mono text-sm font-semibold tabular-nums">
+                  {donation.amount.toLocaleString()} {CURRENCY}
+                </p>
+                <p className="text-[11px] text-muted-foreground tabular-nums">
+                  {donation.createdAt?.toDate ? format(donation.createdAt.toDate(), 'MMM d, yyyy') : '-'}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handlePrintReceipt(donation)}
+                className="h-8 px-2.5 text-xs whitespace-nowrap"
+              >
+                <Printer className="size-3.5" />
+                Receipt
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop table */}
+      <div className="hidden overflow-hidden rounded-lg border border-border/80 bg-card md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -113,6 +298,7 @@ export function DonationTable({ donations, isLoading }: DonationTableProps) {
               <TableHead>Frequency</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Date</TableHead>
+              <TableHead className="text-right">Receipt</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -150,14 +336,29 @@ export function DonationTable({ donations, isLoading }: DonationTableProps) {
                 <TableCell className="text-sm text-muted-foreground tabular-nums">
                   {donation.createdAt?.toDate ? format(donation.createdAt.toDate(), 'MMM d, yyyy') : '-'}
                 </TableCell>
+                <TableCell className="text-right">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handlePrintReceipt(donation)}
+                    className="whitespace-nowrap"
+                  >
+                    <Printer className="size-3.5" />
+                    Receipt
+                  </Button>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
+
       <p className="text-xs text-muted-foreground tabular-nums">
         Showing {filtered.length} of {donations.length} donations
       </p>
+
+      <PrintPreviewDialog document={printDoc} onClose={() => setPrintDoc(null)} />
     </div>
   );
 }
