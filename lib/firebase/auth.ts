@@ -11,8 +11,7 @@ import {
   onAuthStateChanged,
 } from 'firebase/auth';
 import { doc, setDoc, getDoc, Timestamp } from 'firebase/firestore';
-import { getAuthInstance } from './client';
-import { getDb } from './client';
+import { getAuthInstance, getDb, isFirebaseConfigured } from './client';
 import { COLLECTIONS } from '@/lib/constants';
 import { AppUser } from '@/types/user';
 
@@ -110,6 +109,10 @@ export async function verifyEmail(): Promise<{ error: string | null }> {
 }
 
 export function onAuthChange(callback: (user: User | null) => void): () => void {
+  if (!isFirebaseConfigured()) {
+    callback(null);
+    return () => {};
+  }
   const auth = getAuthInstance();
   return onAuthStateChanged(auth, callback);
 }

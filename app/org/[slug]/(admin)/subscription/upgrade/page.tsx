@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, Suspense } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowUp, ArrowDown, Crown, Check, Tag, Minus, Plus, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,13 +35,8 @@ function UpgradePageContent() {
   const [months, setMonths] = useState(1);
   const [loading, setLoading] = useState(false);
 
-  const [availablePlans, setAvailablePlans] = useState<SubscriptionPlan[]>([]);
-
-  useEffect(() => {
-    const currentIdx = planOrder.indexOf(currentPlan);
-    const targets = planOrder.filter((_, i) => i !== currentIdx);
-    setAvailablePlans(targets);
-  }, [currentPlan]);
+  const currentIdx = planOrder.indexOf(currentPlan);
+  const availablePlans = planOrder.filter((_, i) => i !== currentIdx);
 
   function calculatePrice(planKey: SubscriptionPlan, selectedMonths: number) {
     const info = SUBSCRIPTION_PRICING[planKey];
@@ -81,7 +76,7 @@ function UpgradePageContent() {
       const data = await res.json();
 
       if (data.requiresPayment && data.redirectUrl) {
-        window.location.href = data.redirectUrl;
+        window.location.assign(data.redirectUrl);
         return;
       }
 

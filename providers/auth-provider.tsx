@@ -2,12 +2,18 @@
 
 import { useEffect, ReactNode } from 'react';
 import { onAuthChange, getUserDocument } from '@/lib/firebase/auth';
+import { isFirebaseConfigured } from '@/lib/firebase/client';
 import { useAuthStore } from '@/store/auth-store';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { setUser, setProfile, setLoading, reset } = useAuthStore();
 
   useEffect(() => {
+    if (!isFirebaseConfigured()) {
+      reset();
+      return;
+    }
+
     let logoutTimer: ReturnType<typeof setTimeout> | null = null;
 
     const unsubscribe = onAuthChange(async (firebaseUser) => {

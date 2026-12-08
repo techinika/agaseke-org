@@ -13,6 +13,10 @@ const firebaseConfig = {
   measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
+export function isFirebaseConfigured(): boolean {
+  return Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+}
+
 let app: FirebaseApp | undefined;
 let db: Firestore | undefined;
 let auth: Auth | undefined;
@@ -20,6 +24,9 @@ let storage: FirebaseStorage | undefined;
 
 function getFirebaseApp(): FirebaseApp {
   if (!app) {
+    if (!isFirebaseConfigured()) {
+      throw new Error('Firebase client configuration is missing. Set NEXT_PUBLIC_FIREBASE_* environment variables.');
+    }
     app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
   }
   return app;
