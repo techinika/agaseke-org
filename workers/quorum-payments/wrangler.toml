@@ -7,6 +7,7 @@ compatibility_flags = ["nodejs_compat"]
 PESAPAL_BASE_URL = "https://pay.pesapal.com/v3"
 FIREBASE_PROJECT_ID = "agaseke4org"
 ALLOWED_ORIGIN = "https://quorum-org-app.vercel.app"
+APP_URL = "https://quorum-org-app.vercel.app"
 QUORUM_COMM_URL = "https://quorum-comm.agasekeforcreators.workers.dev"
 QUORUM_SUBSCRIPTIONS_URL = "https://quorum-subscriptions.agasekeforcreators.workers.dev"
 

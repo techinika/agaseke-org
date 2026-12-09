@@ -1,7 +1,10 @@
+import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryDocuments, addDocument, updateDocument, deleteDocument } from '@/lib/firebase/firestore';
 import { COLLECTIONS } from '@/lib/constants';
-import { OrgAdmin } from '@/types/admin';
+import { AdminRole, OrgAdmin } from '@/types/admin';
+import { Organization } from '@/types/organization';
+import { useAuthStore } from '@/store/auth-store';
 import { orderBy, arrayUnion, arrayRemove, serverTimestamp } from 'firebase/firestore';
 
 const ADMINS = 'admins';
@@ -21,6 +24,31 @@ export function useOrgAdmins(orgId: string) {
       queryDocuments<OrgAdmin>(adminsPath(orgId), orderBy('addedAt', 'desc')),
     enabled: !!orgId,
   });
+}
+
+export function useCurrentAdminRole(org: Pick<Organization, 'id' | 'adminIds'> | null | undefined) {
+  const { user, profile } = useAuthStore();
+  const orgId = org?.id ?? '';
+  const isPlatformSuperAdmin = !!profile?.isAdmin;
+  const isListedAdmin = !!user && !!org?.adminIds?.includes(user.uid);
+  const { data: admins, isLoading: adminsLoading } = useOrgAdmins(
+    isListedAdmin && !isPlatformSuperAdmin ? orgId : ''
+  );
+
+  const role: AdminRole | null = useMemo(() => {
+    if (!user || !org) return null;
+    if (isPlatformSuperAdmin) return 'super-admin';
+    if (!isListedAdmin) return null;
+    const matched = admins?.find((a) => a.uid === user.uid);
+    if (matched) return matched.role;
+    // Creators or legacy admins in adminIds without an explicit admins subdoc retain full access
+    return 'super-admin';
+  }, [user, org, isPlatformSuperAdmin, isListedAdmin, admins]);
+
+  return {
+    role,
+    isLoading: !!orgId && isListedAdmin && !isPlatformSuperAdmin && adminsLoading,
+  };
 }
 
 export function useAddOrgAdmin(orgId: string) {

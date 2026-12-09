@@ -3,10 +3,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { format } from 'date-fns';
 import {
   AlertCircle,
+  Banknote,
   Building2,
   Check,
+  CheckCircle2,
+  Clock,
   Copy,
   ExternalLink,
   Home,
@@ -17,6 +21,7 @@ import {
   Shield,
   ShieldAlert,
   Users,
+  XCircle,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -24,6 +29,16 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/shared/page-header';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
@@ -31,12 +46,15 @@ import { TopUserMenu } from '@/components/shared/top-user-menu';
 import { QuorumLogo } from '@/components/shared/quorum-logo';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { CURRENCY } from '@/lib/constants';
 import { useAuthStore } from '@/store/auth-store';
 import { getUserDocument, logOut } from '@/lib/firebase/auth';
 import { useAllOrganizations, useSuperAdminUsers } from '@/hooks/use-all-organizations';
+import { useAllWithdrawals, useUpdateAnyWithdrawal } from '@/hooks/use-withdrawals';
+import type { Withdrawal, WithdrawalStatus } from '@/types/withdrawal';
 import { toast } from 'sonner';
 
-type AdminTab = 'organizations' | 'admins';
+type AdminTab = 'organizations' | 'withdrawals' | 'admins';
 
 export default function AdminOrganizationsPage() {
   const router = useRouter();
@@ -50,6 +68,9 @@ export default function AdminOrganizationsPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>('organizations');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [withdrawalFilter, setWithdrawalFilter] = useState<'all' | WithdrawalStatus>('all');
+  const [declineTarget, setDeclineTarget] = useState<Withdrawal | null>(null);
+  const [declineReason, setDeclineReason] = useState('');
 
   // Re-fetch fresh user profile from Firestore on mount so newly promoted super admins
   // are recognized reliably without requiring a manual sign-out/sign-in.
@@ -105,6 +126,23 @@ export default function AdminOrganizationsPage() {
     isFetching: adminsFetching,
   } = useSuperAdminUsers(isSuperAdmin);
 
+  const {
+    data: withdrawals,
+    isLoading: withdrawalsLoading,
+    isError: withdrawalsIsError,
+    error: withdrawalsError,
+    refetch: refetchWithdrawals,
+    isFetching: withdrawalsFetching,
+  } = useAllWithdrawals(isSuperAdmin);
+
+  const updateWithdrawal = useUpdateAnyWithdrawal();
+
+  const orgMap = useMemo(() => {
+    const map = new Map<string, { name: string; slug: string }>();
+    (organizations ?? []).forEach((o) => map.set(o.id, { name: o.name, slug: o.slug }));
+    return map;
+  }, [organizations]);
+
   const filteredOrganizations = useMemo(() => {
     if (!organizations) return [];
     const q = searchQuery.trim().toLowerCase();
@@ -121,13 +159,47 @@ export default function AdminOrganizationsPage() {
     });
   }, [organizations, searchQuery, statusFilter]);
 
+  const filteredWithdrawals = useMemo(() => {
+    if (!withdrawals) return [];
+    if (withdrawalFilter === 'all') return withdrawals;
+    return withdrawals.filter((w) => w.status === withdrawalFilter);
+  }, [withdrawals, withdrawalFilter]);
+
   const stats = useMemo(() => {
     const total = organizations?.length ?? 0;
     const active = organizations?.filter((o) => o.status === 'active').length ?? 0;
-    const other = total - active;
+    const pendingPayouts =
+      withdrawals?.filter((w) => w.status === 'pending' || w.status === 'processing').length ?? 0;
     const totalAdmins = superAdmins?.length ?? 0;
-    return { total, active, other, totalAdmins };
-  }, [organizations, superAdmins]);
+    return { total, active, pendingPayouts, totalAdmins };
+  }, [organizations, withdrawals, superAdmins]);
+
+  async function handleUpdateWithdrawalStatus(
+    withdrawal: Withdrawal,
+    status: WithdrawalStatus,
+    failureReason?: string
+  ) {
+    try {
+      await updateWithdrawal.mutateAsync({
+        orgId: withdrawal.orgId,
+        withdrawalId: withdrawal.id,
+        status,
+        failureReason,
+      });
+      toast.success(
+        status === 'processing'
+          ? 'Withdrawal marked as processing'
+          : status === 'completed'
+            ? 'Withdrawal marked as completed'
+            : 'Withdrawal declined'
+      );
+      if (status === 'failed') {
+        setDeclineTarget(null);
+      }
+    } catch {
+      toast.error('Failed to update withdrawal status');
+    }
+  }
 
   async function handleRecheckAccess() {
     if (!user?.uid) return;
@@ -141,6 +213,7 @@ export default function AdminOrganizationsPage() {
         toast.success('Super admin access confirmed.');
         refetchOrgs();
         refetchAdmins();
+        refetchWithdrawals();
       } else {
         toast.info('isAdmin is still not enabled on this user document.');
       }
@@ -326,13 +399,17 @@ export default function AdminOrganizationsPage() {
               onClick={() => {
                 refetchOrgs();
                 refetchAdmins();
+                refetchWithdrawals();
               }}
-              disabled={orgsFetching || adminsFetching}
+              disabled={orgsFetching || adminsFetching || withdrawalsFetching}
               className="h-9 px-2.5 sm:px-3"
               aria-label="Refresh super admin data"
             >
               <RefreshCw
-                className={cn('size-3.5', (orgsFetching || adminsFetching) && 'animate-spin')}
+                className={cn(
+                  'size-3.5',
+                  (orgsFetching || adminsFetching || withdrawalsFetching) && 'animate-spin'
+                )}
               />
               <span className="hidden sm:inline">Refresh</span>
             </Button>
@@ -380,10 +457,10 @@ export default function AdminOrganizationsPage() {
           <Card>
             <CardContent className="p-4">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Inactive / other
+                Pending payouts
               </p>
-              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums">
-                {orgsLoading ? '—' : stats.other}
+              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+                {withdrawalsLoading ? '—' : stats.pendingPayouts}
               </p>
             </CardContent>
           </Card>
@@ -408,6 +485,10 @@ export default function AdminOrganizationsPage() {
             <TabsTrigger value="organizations" className="flex-1 sm:flex-initial">
               <Building2 className="mr-1.5 size-3.5" />
               Organizations ({organizations?.length ?? 0})
+            </TabsTrigger>
+            <TabsTrigger value="withdrawals" className="flex-1 sm:flex-initial">
+              <Banknote className="mr-1.5 size-3.5" />
+              Withdrawals ({stats.pendingPayouts})
             </TabsTrigger>
             <TabsTrigger value="admins" className="flex-1 sm:flex-initial">
               <Shield className="mr-1.5 size-3.5" />
@@ -655,6 +736,303 @@ export default function AdminOrganizationsPage() {
             )}
           </TabsContent>
 
+          {/* Withdrawals Queue Tab */}
+          <TabsContent value="withdrawals" className="space-y-4">
+            <div className="flex items-center gap-1.5 overflow-x-auto">
+              {(['all', 'pending', 'processing', 'completed', 'failed'] as const).map((status) => (
+                <Button
+                  key={status}
+                  type="button"
+                  size="sm"
+                  variant={withdrawalFilter === status ? 'default' : 'outline'}
+                  onClick={() => setWithdrawalFilter(status)}
+                  className="h-8 capitalize"
+                >
+                  {status}
+                </Button>
+              ))}
+            </div>
+
+            {withdrawalsIsError ? (
+              <Card>
+                <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+                  <AlertCircle className="size-6 text-destructive" />
+                  <div>
+                    <p className="font-medium">Failed to load withdrawal queue</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {withdrawalsError instanceof Error
+                        ? withdrawalsError.message
+                        : 'Check Firestore permissions or connectivity.'}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => refetchWithdrawals()}>
+                    <RefreshCw className="size-3.5" />
+                    Retry
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+                {/* Mobile withdrawal cards */}
+                <div className="space-y-3 md:hidden">
+                  {withdrawalsLoading ? (
+                    Array.from({ length: 3 }).map((_, i) => (
+                      <Card key={i}>
+                        <CardContent className="space-y-3 p-4">
+                          <Skeleton className="h-5 w-40" />
+                          <Skeleton className="h-4 w-56" />
+                          <Skeleton className="h-9 w-full" />
+                        </CardContent>
+                      </Card>
+                    ))
+                  ) : filteredWithdrawals.length === 0 ? (
+                    <Card>
+                      <CardContent className="py-10 text-center text-sm text-muted-foreground">
+                        No withdrawal requests match your filter.
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    filteredWithdrawals.map((w) => {
+                      const orgInfo = orgMap.get(w.orgId);
+                      return (
+                        <Card key={`${w.orgId}-${w.id}`}>
+                          <CardContent className="space-y-3 p-4">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="truncate font-medium">
+                                  {orgInfo?.name || w.orgId}
+                                </p>
+                                <p className="font-mono text-base font-bold tabular-nums">
+                                  {w.amount.toLocaleString()} {CURRENCY}
+                                </p>
+                              </div>
+                              <Badge
+                                variant={
+                                  w.status === 'completed'
+                                    ? 'default'
+                                    : w.status === 'failed'
+                                      ? 'destructive'
+                                      : 'outline'
+                                }
+                                className={cn(
+                                  'capitalize',
+                                  w.status === 'completed' && 'bg-success text-success-foreground',
+                                  w.status === 'pending' && 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                                )}
+                              >
+                                {w.status}
+                              </Badge>
+                            </div>
+
+                            <div className="space-y-1 rounded-lg border border-border/70 bg-muted/20 p-2.5 text-xs">
+                              <p className="font-medium">{w.bankDetails?.bankName || '-'}</p>
+                              <p className="text-muted-foreground">
+                                {w.bankDetails?.accountName} · <span className="font-mono">{w.bankDetails?.accountNumber}</span>
+                              </p>
+                              <p className="font-mono text-muted-foreground">
+                                SWIFT: {w.bankDetails?.swiftCode || '-'}
+                              </p>
+                              <p className="text-muted-foreground tabular-nums">
+                                Requested {w.requestedAt?.toDate ? format(w.requestedAt.toDate(), 'MMM d, yyyy') : '-'}
+                              </p>
+                            </div>
+
+                            {w.failureReason && (
+                              <p className="text-xs text-destructive">Reason: {w.failureReason}</p>
+                            )}
+
+                            {(w.status === 'pending' || w.status === 'processing') && (
+                              <div className="flex flex-wrap gap-2 pt-1">
+                                {w.status === 'pending' && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="flex-1"
+                                    disabled={updateWithdrawal.isPending}
+                                    onClick={() => handleUpdateWithdrawalStatus(w, 'processing')}
+                                  >
+                                    <Clock className="size-3.5" />
+                                    Processing
+                                  </Button>
+                                )}
+                                <Button
+                                  size="sm"
+                                  className="flex-1"
+                                  disabled={updateWithdrawal.isPending}
+                                  onClick={() => handleUpdateWithdrawalStatus(w, 'completed')}
+                                >
+                                  <CheckCircle2 className="size-3.5" />
+                                  Complete
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  disabled={updateWithdrawal.isPending}
+                                  onClick={() => {
+                                    setDeclineReason('');
+                                    setDeclineTarget(w);
+                                  }}
+                                >
+                                  <XCircle className="size-3.5" />
+                                  Decline
+                                </Button>
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Desktop withdrawal ledger table */}
+                <Card className="hidden md:block">
+                  <CardHeader>
+                    <CardTitle className="font-display text-lg">
+                      Payout Queue{' '}
+                      <span className="font-mono text-sm font-normal text-muted-foreground">
+                        ({filteredWithdrawals.length})
+                      </span>
+                    </CardTitle>
+                    <CardDescription>
+                      Review beneficiary bank details, mark payouts as processing, complete disbursements, or decline requests.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <div className="border-t border-border/80">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Organization</TableHead>
+                            <TableHead>Amount</TableHead>
+                            <TableHead>Beneficiary Bank</TableHead>
+                            <TableHead>Requested</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {withdrawalsLoading ? (
+                            Array.from({ length: 4 }).map((_, i) => (
+                              <TableRow key={i}>
+                                <TableCell><Skeleton className="h-5 w-40" /></TableCell>
+                                <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                                <TableCell><Skeleton className="h-5 w-48" /></TableCell>
+                                <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                                <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                                <TableCell><Skeleton className="ml-auto h-5 w-32" /></TableCell>
+                              </TableRow>
+                            ))
+                          ) : filteredWithdrawals.length === 0 ? (
+                            <TableRow>
+                              <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
+                                No withdrawal requests found.
+                              </TableCell>
+                            </TableRow>
+                          ) : (
+                            filteredWithdrawals.map((w) => {
+                              const orgInfo = orgMap.get(w.orgId);
+                              return (
+                                <TableRow key={`${w.orgId}-${w.id}`}>
+                                  <TableCell>
+                                    <div>
+                                      <p className="font-medium">{orgInfo?.name || w.orgId}</p>
+                                      {orgInfo?.slug && (
+                                        <p className="font-mono text-xs text-muted-foreground">/{orgInfo.slug}</p>
+                                      )}
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="font-mono font-semibold tabular-nums">
+                                    {w.amount.toLocaleString()} {CURRENCY}
+                                  </TableCell>
+                                  <TableCell>
+                                    <div className="space-y-0.5 text-xs">
+                                      <p className="font-medium text-foreground">
+                                        {w.bankDetails?.bankName || '-'} · {w.bankDetails?.accountName}
+                                      </p>
+                                      <p className="font-mono text-muted-foreground">
+                                        Acct: {w.bankDetails?.accountNumber} · SWIFT: {w.bankDetails?.swiftCode}
+                                      </p>
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="text-sm text-muted-foreground tabular-nums">
+                                    {w.requestedAt?.toDate ? format(w.requestedAt.toDate(), 'MMM d, yyyy') : '-'}
+                                  </TableCell>
+                                  <TableCell>
+                                    <div className="space-y-1">
+                                      <Badge
+                                        variant={
+                                          w.status === 'completed'
+                                            ? 'default'
+                                            : w.status === 'failed'
+                                              ? 'destructive'
+                                              : 'outline'
+                                        }
+                                        className={cn(
+                                          'capitalize',
+                                          w.status === 'completed' && 'bg-success text-success-foreground',
+                                          w.status === 'pending' && 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                                        )}
+                                      >
+                                        {w.status}
+                                      </Badge>
+                                      {w.failureReason && (
+                                        <p className="max-w-[200px] truncate text-[11px] text-destructive" title={w.failureReason}>
+                                          {w.failureReason}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    {w.status === 'pending' || w.status === 'processing' ? (
+                                      <div className="inline-flex items-center gap-1.5">
+                                        {w.status === 'pending' && (
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={updateWithdrawal.isPending}
+                                            onClick={() => handleUpdateWithdrawalStatus(w, 'processing')}
+                                          >
+                                            Processing
+                                          </Button>
+                                        )}
+                                        <Button
+                                          size="sm"
+                                          disabled={updateWithdrawal.isPending}
+                                          onClick={() => handleUpdateWithdrawalStatus(w, 'completed')}
+                                        >
+                                          Complete
+                                        </Button>
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                          disabled={updateWithdrawal.isPending}
+                                          onClick={() => {
+                                            setDeclineReason('');
+                                            setDeclineTarget(w);
+                                          }}
+                                        >
+                                          Decline
+                                        </Button>
+                                      </div>
+                                    ) : (
+                                      <span className="text-xs text-muted-foreground">Settled</span>
+                                    )}
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+              </>
+            )}
+          </TabsContent>
+
           {/* Super Admins Directory Tab */}
           <TabsContent value="admins" className="space-y-4">
             <Card>
@@ -825,6 +1203,58 @@ export default function AdminOrganizationsPage() {
         </Tabs>
       </main>
 
+      {/* Decline Withdrawal Dialog */}
+      <Dialog
+        open={!!declineTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeclineTarget(null);
+        }}
+        onExitComplete={() => {
+          if (!declineTarget) setDeclineReason('');
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Decline withdrawal request</DialogTitle>
+            <DialogDescription>
+              Provide a reason why this{' '}
+              {declineTarget ? `${declineTarget.amount.toLocaleString()} ${CURRENCY}` : ''} payout request is being declined. The funds will return to the organization&apos;s available balance.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="declineReason">Failure reason</Label>
+            <Textarea
+              id="declineReason"
+              value={declineReason}
+              onChange={(e) => setDeclineReason(e.target.value)}
+              placeholder="e.g. Invalid SWIFT/BIC code or mismatched beneficiary account name"
+              rows={3}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeclineTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={updateWithdrawal.isPending}
+              onClick={() => {
+                if (declineTarget) {
+                  handleUpdateWithdrawalStatus(declineTarget, 'failed', declineReason);
+                }
+              }}
+            >
+              {updateWithdrawal.isPending ? 'Declining...' : 'Confirm decline'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Bottom-stuck mobile navigation */}
       <nav
         className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
@@ -837,13 +1267,6 @@ export default function AdminOrganizationsPage() {
           >
             <Home className="size-4" />
             <span>Home</span>
-          </Link>
-          <Link
-            href="/org"
-            className="flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <Building2 className="size-4" />
-            <span>My Orgs</span>
           </Link>
           <button
             type="button"
@@ -860,6 +1283,19 @@ export default function AdminOrganizationsPage() {
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('withdrawals')}
+            className={cn(
+              'relative flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium transition-colors',
+              activeTab === 'withdrawals'
+                ? 'text-primary before:absolute before:inset-x-3 before:top-0 before:h-0.5 before:bg-primary'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <Banknote className="size-4" />
+            <span>Payouts</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('admins')}
             className={cn(
               'relative flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium transition-colors',
@@ -871,14 +1307,13 @@ export default function AdminOrganizationsPage() {
             <Shield className="size-4" />
             <span>Admins</span>
           </button>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-destructive"
+          <Link
+            href="/org"
+            className="flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
-            <LogOut className="size-4" />
-            <span>Sign out</span>
-          </button>
+            <Building2 className="size-4" />
+            <span>My Orgs</span>
+          </Link>
         </div>
       </nav>
     </div>

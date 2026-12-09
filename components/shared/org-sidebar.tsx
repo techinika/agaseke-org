@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -21,6 +21,7 @@ import {
   Crown,
   UserCog,
   MoreHorizontal,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,9 @@ import {
 } from "@/components/ui/sheet";
 import { useUIStore } from "@/store/ui-store";
 import { useAuthStore } from "@/store/auth-store";
+import { useOrganizationBySlug } from "@/hooks/use-organization";
+import { useCurrentAdminRole } from "@/hooks/use-admins";
+import { AdminSectionKey, canAccessAdminSection } from "@/types/admin";
 import { logOut } from "@/lib/firebase/auth";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { TopUserMenu } from "@/components/shared/top-user-menu";
@@ -43,45 +47,83 @@ interface OrgSidebarProps {
   orgLogoURL?: string | null;
 }
 
-const navSections = (slug: string) => [
+interface NavItem {
+  key: AdminSectionKey;
+  label: string;
+  href: string;
+  icon: LucideIcon;
+}
+
+const buildNavSections = (slug: string): { label: string; items: NavItem[] }[] => [
   {
     label: "Overview",
     items: [
-      { label: "Dashboard", href: `/org/${slug}/dashboard`, icon: LayoutDashboard },
+      { key: "dashboard", label: "Dashboard", href: `/org/${slug}/dashboard`, icon: LayoutDashboard },
     ],
   },
   {
     label: "Community",
     items: [
-      { label: "Members", href: `/org/${slug}/members`, icon: Users },
-      { label: "Chat Rooms", href: `/org/${slug}/rooms`, icon: MessageSquare },
+      { key: "members", label: "Members", href: `/org/${slug}/members`, icon: Users },
+      { key: "rooms", label: "Chat Rooms", href: `/org/${slug}/rooms`, icon: MessageSquare },
     ],
   },
   {
     label: "Fundraising & Ledger",
     items: [
-      { label: "Donations", href: `/org/${slug}/donations`, icon: Heart },
-      { label: "Campaigns", href: `/org/${slug}/campaigns`, icon: Megaphone },
-      { label: "Finance", href: `/org/${slug}/finance`, icon: Wallet },
+      { key: "donations", label: "Donations", href: `/org/${slug}/donations`, icon: Heart },
+      { key: "campaigns", label: "Campaigns", href: `/org/${slug}/campaigns`, icon: Megaphone },
+      { key: "finance", label: "Finance", href: `/org/${slug}/finance`, icon: Wallet },
     ],
   },
   {
     label: "Organization",
     items: [
-      { label: "Admins", href: `/org/${slug}/admins`, icon: UserCog },
-      { label: "Subscription", href: `/org/${slug}/subscription`, icon: Crown },
-      { label: "Settings", href: `/org/${slug}/settings`, icon: Settings },
+      { key: "admins", label: "Admins", href: `/org/${slug}/admins`, icon: UserCog },
+      { key: "subscription", label: "Subscription", href: `/org/${slug}/subscription`, icon: Crown },
+      { key: "settings", label: "Settings", href: `/org/${slug}/settings`, icon: Settings },
     ],
   },
 ];
+
+const MOBILE_GRID_COLS: Record<number, string> = {
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+  4: "grid-cols-4",
+  5: "grid-cols-5",
+};
 
 export function OrgSidebar({ orgSlug, orgName, orgLogoURL }: OrgSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { sidebarOpen, setSidebarOpen } = useUIStore();
   const { user, profile } = useAuthStore();
+  const { data: org } = useOrganizationBySlug(orgSlug);
+  const { role } = useCurrentAdminRole(org);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
+  const visibleSections = useMemo(() => {
+    return buildNavSections(orgSlug)
+      .map((section) => ({
+        ...section,
+        items: section.items.filter((item) => canAccessAdminSection(role, item.key)),
+      }))
+      .filter((section) => section.items.length > 0);
+  }, [orgSlug, role]);
+
+  const mobilePrimaryTabs = useMemo(() => {
+    const preferredOrder: NavItem[] = [
+      { key: "dashboard", label: "Dashboard", href: `/org/${orgSlug}/dashboard`, icon: LayoutDashboard },
+      { key: "members", label: "Members", href: `/org/${orgSlug}/members`, icon: Users },
+      { key: "donations", label: "Donations", href: `/org/${orgSlug}/donations`, icon: Heart },
+      { key: "finance", label: "Finance", href: `/org/${orgSlug}/finance`, icon: Wallet },
+      { key: "campaigns", label: "Campaigns", href: `/org/${orgSlug}/campaigns`, icon: Megaphone },
+      { key: "rooms", label: "Rooms", href: `/org/${orgSlug}/rooms`, icon: MessageSquare },
+      { key: "my-membership", label: "Membership", href: `/org/${orgSlug}/my-membership`, icon: User },
+    ];
+    return preferredOrder.filter((item) => canAccessAdminSection(role, item.key)).slice(0, 4);
+  }, [orgSlug, role]);
 
   async function handleLogout() {
     await logOut();
@@ -91,20 +133,13 @@ export function OrgSidebar({ orgSlug, orgName, orgLogoURL }: OrgSidebarProps) {
   const isRouteActive = (href: string) =>
     pathname === href || pathname.startsWith(href + "/");
 
-  const mobilePrimaryTabs = [
-    { label: "Dashboard", href: `/org/${orgSlug}/dashboard`, icon: LayoutDashboard },
-    { label: "Members", href: `/org/${orgSlug}/members`, icon: Users },
-    { label: "Donations", href: `/org/${orgSlug}/donations`, icon: Heart },
-    { label: "Finance", href: `/org/${orgSlug}/finance`, icon: Wallet },
-  ];
-
+  const primaryHrefSet = new Set(mobilePrimaryTabs.map((t) => t.href));
+  const allVisibleItems = visibleSections.flatMap((s) => s.items);
   const isMoreActive =
-    isRouteActive(`/org/${orgSlug}/campaigns`) ||
-    isRouteActive(`/org/${orgSlug}/rooms`) ||
-    isRouteActive(`/org/${orgSlug}/admins`) ||
-    isRouteActive(`/org/${orgSlug}/subscription`) ||
-    isRouteActive(`/org/${orgSlug}/settings`) ||
-    isRouteActive(`/org/${orgSlug}/my-membership`);
+    allVisibleItems.some((item) => !primaryHrefSet.has(item.href) && isRouteActive(item.href)) ||
+    (!primaryHrefSet.has(`/org/${orgSlug}/my-membership`) && isRouteActive(`/org/${orgSlug}/my-membership`));
+
+  const mobileGridClass = MOBILE_GRID_COLS[mobilePrimaryTabs.length + 1] ?? "grid-cols-5";
 
   const userPhoto = user?.photoURL || profile?.photoURL || "";
   const userInitial =
@@ -112,6 +147,9 @@ export function OrgSidebar({ orgSlug, orgName, orgLogoURL }: OrgSidebarProps) {
     user?.displayName?.charAt(0)?.toUpperCase() ||
     user?.email?.charAt(0)?.toUpperCase() ||
     "?";
+
+  const isAdminUser = !!role;
+  const homeHref = isAdminUser ? `/org/${orgSlug}/dashboard` : `/org/${orgSlug}/rooms`;
 
   return (
     <>
@@ -129,7 +167,7 @@ export function OrgSidebar({ orgSlug, orgName, orgLogoURL }: OrgSidebarProps) {
             <Menu className="size-4.5" />
           </Button>
           <Link
-            href={`/org/${orgSlug}/dashboard`}
+            href={homeHref}
             className="flex min-w-0 items-center gap-2.5"
           >
             <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border/70 bg-primary/10">
@@ -154,7 +192,7 @@ export function OrgSidebar({ orgSlug, orgName, orgLogoURL }: OrgSidebarProps) {
 
         <div className="flex shrink-0 items-center gap-1.5">
           <ThemeToggle />
-          <TopUserMenu orgSlug={orgSlug} isOrgAdmin />
+          <TopUserMenu orgSlug={orgSlug} isOrgAdmin={isAdminUser} />
         </div>
       </header>
 
@@ -171,7 +209,7 @@ export function OrgSidebar({ orgSlug, orgName, orgLogoURL }: OrgSidebarProps) {
           </SheetHeader>
 
           <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-            {navSections(orgSlug).map((section) => (
+            {visibleSections.map((section) => (
               <div key={section.label} className="space-y-1">
                 <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">
                   {section.label}
@@ -312,7 +350,7 @@ export function OrgSidebar({ orgSlug, orgName, orgLogoURL }: OrgSidebarProps) {
               </span>
             )}
           </div>
-          <Link href={`/org/${orgSlug}/dashboard`} className="min-w-0 flex-1">
+          <Link href={homeHref} className="min-w-0 flex-1">
             <span className="block text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
               Workspace
             </span>
@@ -330,7 +368,7 @@ export function OrgSidebar({ orgSlug, orgName, orgLogoURL }: OrgSidebarProps) {
         </div>
 
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-          {navSections(orgSlug).map((section) => (
+          {visibleSections.map((section) => (
             <div key={section.label} className="space-y-1">
               <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">
                 {section.label}
@@ -451,7 +489,7 @@ export function OrgSidebar({ orgSlug, orgName, orgLogoURL }: OrgSidebarProps) {
         className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] lg:hidden"
         aria-label="Workspace mobile navigation"
       >
-        <div className="grid h-15 grid-cols-5">
+        <div className={cn("grid h-15", mobileGridClass)}>
           {mobilePrimaryTabs.map((item) => {
             const active = isRouteActive(item.href);
             return (
@@ -494,7 +532,7 @@ export function OrgSidebar({ orgSlug, orgName, orgLogoURL }: OrgSidebarProps) {
           </SheetHeader>
 
           <div className="space-y-5">
-            {navSections(orgSlug).map((section) => (
+            {visibleSections.map((section) => (
               <div key={section.label} className="space-y-1">
                 <p className="px-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   {section.label}

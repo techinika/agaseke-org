@@ -73,6 +73,13 @@ export default function AdminsPage() {
       toast.error('Please enter a valid email address');
       return;
     }
+    const alreadyAdmin =
+      creatorProfile?.email?.toLowerCase() === trimmedEmail ||
+      (admins ?? []).some((a) => a.email.toLowerCase() === trimmedEmail);
+    if (alreadyAdmin) {
+      toast.error('This email is already an administrator or has a pending invitation.');
+      return;
+    }
     setPendingAdmin({ email: trimmedEmail, displayName: trimmedName, role: selectedRole });
     setConfirmOpen(true);
   }
@@ -108,13 +115,15 @@ export default function AdminsPage() {
       const footerHtml = org?.name
         ? `<p style="color:#999;font-size:12px;margin-top:24px;">You were added as a <strong>${safeRole}</strong> admin for <strong>${safeOrgName}</strong>.</p>`
         : '';
+      const token = await user?.getIdToken();
       fetch(`${WORKERS.comm.url}/send`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-API-Key': WORKERS.comm.apiKey,
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
+          orgId: org?.id,
           to: pendingAdmin.email,
           subject: `You've been added as an admin for ${org?.name || 'an organization'}`,
           html: `
@@ -131,7 +140,11 @@ export default function AdminsPage() {
             </div>
           `,
         }),
-      }).catch(() => {});
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error('Request failed');
+        })
+        .catch(() => toast.warning('Admin added, but the invitation email could not be delivered'));
 
       setEmail('');
       setDisplayName('');
@@ -166,7 +179,7 @@ export default function AdminsPage() {
     }
   }
 
-  function handleResendInvitation(adminEmail: string, adminName: string, adminRole: AdminRole) {
+  async function handleResendInvitation(adminEmail: string, adminName: string, adminRole: AdminRole) {
     const roleName = ADMIN_ROLES.find((r) => r.value === adminRole)?.label || adminRole;
     const safeRole = escapeHtml(roleName);
     const safeOrgName = escapeHtml(org?.name || 'an organization');
@@ -175,13 +188,15 @@ export default function AdminsPage() {
     const footerHtml = org?.name
       ? `<p style="color:#999;font-size:12px;margin-top:24px;">You were added as a <strong>${safeRole}</strong> admin for <strong>${safeOrgName}</strong>.</p>`
       : '';
+    const token = await user?.getIdToken().catch(() => null);
     fetch(`${WORKERS.comm.url}/send`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-API-Key': WORKERS.comm.apiKey,
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({
+        orgId: org?.id,
         to: adminEmail,
         subject: `Reminder: You've been added as an admin for ${org?.name || 'an organization'}`,
         html: `
@@ -421,7 +436,15 @@ export default function AdminsPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+      <Dialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        onExitComplete={() => {
+          if (!confirmOpen && !addAdmin.isPending) {
+            setPendingAdmin(null);
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Confirm Admin Invitation</DialogTitle>

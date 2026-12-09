@@ -69,7 +69,6 @@ function UpgradePageContent() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-API-Key': WORKERS.subscriptions.apiKey,
           'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({ slug, plan: targetPlan, months }),

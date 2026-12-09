@@ -7,7 +7,8 @@ interface RoomListProps {
   rooms: Room[];
   selectedRoomId: string | null;
   onSelect: (room: Room) => void;
-  onCreateClick: () => void;
+  onCreateClick?: () => void;
+  canCreate?: boolean;
   isLoading: boolean;
 }
 
@@ -22,6 +23,7 @@ export function RoomList({
   selectedRoomId,
   onSelect,
   onCreateClick,
+  canCreate = true,
   isLoading,
 }: RoomListProps) {
   return (
@@ -30,9 +32,11 @@ export function RoomList({
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
           Channels
         </h2>
-        <Button size="xs" onClick={onCreateClick}>
-          New
-        </Button>
+        {canCreate && onCreateClick && (
+          <Button size="xs" onClick={onCreateClick}>
+            New
+          </Button>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto p-2">

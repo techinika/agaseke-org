@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/shared/page-header';
 import { EmptyState } from '@/components/shared/empty-state';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { TierCard } from '@/components/members/tier-card';
 import { MemberTable } from '@/components/members/member-table';
@@ -24,9 +25,10 @@ export default function MembersPage() {
   const { data: org } = useOrganizationBySlug(slug);
   const orgId = org?.id ?? '';
 
-  const { data: tiers, isLoading: tiersLoading } = useTiers(orgId);
-  const { data: members, isLoading: membersLoading } = useOrgMembers(orgId);
-  const { data: memberships } = useMemberships(orgId);
+  const { data: tiers, isLoading: tiersLoading, isError: tiersError, refetch: refetchTiers } = useTiers(orgId);
+  const { data: members, isLoading: membersLoading, isError: membersError, refetch: refetchMembers } = useOrgMembers(orgId);
+  const { data: memberships, isError: membershipsError, refetch: refetchMemberships } = useMemberships(orgId);
+  const hasError = tiersError || membersError || membershipsError;
 
   const updateTier = useUpdateTier(orgId);
   const deleteTier = useDeleteTier(orgId);
@@ -77,6 +79,17 @@ export default function MembersPage() {
           </div>
         }
       />
+
+      {hasError && (
+        <QueryErrorBanner
+          message="Unable to load member roster or tiers. Please retry."
+          onRetry={() => {
+            refetchTiers();
+            refetchMembers();
+            refetchMemberships();
+          }}
+        />
+      )}
 
       <Tabs defaultValue="members">
         <TabsList>

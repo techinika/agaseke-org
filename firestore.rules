@@ -9,23 +9,31 @@ service cloud.firestore {
 
     function isOrgAdmin(orgId) {
       return isAuthenticated()
+        && orgId is string
+        && exists(/databases/$(database)/documents/organizations/$(orgId))
         && request.auth.uid in get(/databases/$(database)/documents/organizations/$(orgId)).data.adminIds;
     }
 
     function isSuperAdmin() {
       return isAuthenticated()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
 
     function isOrgMember(orgId) {
       return isAuthenticated()
+        && orgId is string
         && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid));
     }
 
     match /users/{userId} {
       allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && request.auth.uid == userId;
-      allow update: if isAuthenticated() && request.auth.uid == userId;
+      allow create: if isAuthenticated()
+        && request.auth.uid == userId
+        && !('isAdmin' in request.resource.data);
+      allow update: if isAuthenticated()
+        && request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin']);
       allow delete: if false;
     }
 
@@ -37,81 +45,96 @@ service cloud.firestore {
 
       match /tiers/{tierId} {
         allow read: if isAuthenticated();
-        allow create, update, delete: if isOrgAdmin(orgId);
+        allow create, update, delete: if isOrgAdmin(orgId) || isSuperAdmin();
       }
 
       match /campaigns/{campaignId} {
         allow read: if isAuthenticated();
-        allow create, update, delete: if isOrgAdmin(orgId);
+        allow create, update, delete: if isOrgAdmin(orgId) || isSuperAdmin();
       }
 
       match /rooms/{roomId} {
         allow read: if isAuthenticated()
-          && (isOrgAdmin(orgId)
+          && (isSuperAdmin()
+            || isOrgAdmin(orgId)
             || (isOrgMember(orgId)
               && (resource.data.type == 'general'
                 || resource.data.type == 'members_only'
                 || (resource.data.type == 'tier_restricted'
                   && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.tierId in resource.data.allowedTierIds))));
-        allow create, update, delete: if isOrgAdmin(orgId);
+        allow create, update, delete: if isOrgAdmin(orgId) || isSuperAdmin();
 
         match /messages/{msgId} {
-          allow read: if isAuthenticated() && (isOrgAdmin(orgId) || isOrgMember(orgId));
-          allow create: if isAuthenticated() && request.auth.uid == request.resource.data.senderId;
+          allow read: if isAuthenticated() && (isSuperAdmin() || isOrgAdmin(orgId) || isOrgMember(orgId));
+          allow create: if isAuthenticated()
+            && (isSuperAdmin() || isOrgAdmin(orgId) || isOrgMember(orgId))
+            && request.auth.uid == request.resource.data.senderId;
           allow update: if isAuthenticated() && request.auth.uid == resource.data.senderId;
-          allow delete: if isOrgAdmin(orgId);
+          allow delete: if isOrgAdmin(orgId) || isSuperAdmin();
         }
       }
 
       match /members/{userId} {
-        allow read: if isAuthenticated() && (isOrgAdmin(orgId) || request.auth.uid == userId);
-        allow create: if isAuthenticated() && (request.auth.uid == userId || isOrgAdmin(orgId));
-        allow update: if isOrgAdmin(orgId);
+        allow read: if isAuthenticated() && (isSuperAdmin() || isOrgAdmin(orgId) || request.auth.uid == userId);
+        allow create, update: if isOrgAdmin(orgId) || isSuperAdmin();
         allow delete: if false;
       }
 
       match /withdrawals/{withdrawalId} {
-        allow read: if isOrgAdmin(orgId);
+        allow read: if isOrgAdmin(orgId) || isSuperAdmin();
         allow create: if isOrgAdmin(orgId);
         allow update: if isSuperAdmin();
         allow delete: if false;
       }
 
       match /admins/{adminId} {
-        allow read: if isOrgAdmin(orgId);
-        allow create, update, delete: if isOrgAdmin(orgId);
+        allow read: if isOrgAdmin(orgId) || isSuperAdmin();
+        allow create, update, delete: if isOrgAdmin(orgId) || isSuperAdmin();
       }
+    }
+
+    // Enables super-admin collectionGroup('withdrawals') queue queries
+    match /{path=**}/withdrawals/{withdrawalId} {
+      allow read: if isSuperAdmin();
     }
 
     match /transactions/{txnId} {
       allow read: if isAuthenticated()
-        && (isOrgAdmin(get(/databases/$(database)/documents/organizations/$(resource.data.orgId)).data.id)
+        && (isSuperAdmin()
+          || isOrgAdmin(resource.data.orgId)
           || resource.data.userId == request.auth.uid);
-      allow create: if false;
+      allow create: if isAuthenticated()
+        && isOrgAdmin(request.resource.data.orgId)
+        && request.resource.data.paymentMethod == 'manual'
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0;
       allow update: if isSuperAdmin();
       allow delete: if false;
     }
 
     match /donations/{donationId} {
       allow read: if isAuthenticated()
-        && (isOrgAdmin(get(/databases/$(database)/documents/organizations/$(resource.data.orgId)).data.id)
+        && (isSuperAdmin()
+          || isOrgAdmin(resource.data.orgId)
           || resource.data.userId == request.auth.uid);
       allow create: if isAuthenticated()
-        && request.auth.uid == request.resource.data.userId
+        && isOrgAdmin(request.resource.data.orgId)
         && request.resource.data.orgId is string
-        && request.resource.data.amount is number;
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0;
       allow update: if isSuperAdmin();
       allow delete: if false;
     }
 
     match /memberships/{membershipId} {
       allow read: if isAuthenticated()
-        && (isOrgAdmin(get(/databases/$(database)/documents/organizations/$(resource.data.orgId)).data.id)
+        && (isSuperAdmin()
+          || isOrgAdmin(resource.data.orgId)
           || resource.data.userId == request.auth.uid);
       allow create: if isAuthenticated()
-        && request.auth.uid == request.resource.data.userId
+        && isOrgAdmin(request.resource.data.orgId)
         && request.resource.data.orgId is string;
-      allow update: if isSuperAdmin();
+      allow update: if isSuperAdmin() || isOrgAdmin(resource.data.orgId);
       allow delete: if false;
     }
 
@@ -122,12 +145,17 @@ service cloud.firestore {
     }
 
     match /invitations/{invitationId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated()
+        && (isSuperAdmin()
+          || isOrgAdmin(resource.data.orgId)
+          || request.auth.token.email == resource.data.email);
       allow create: if isAuthenticated()
         && (isSuperAdmin()
           || isOrgAdmin(request.resource.data.orgId));
-      allow update: if isAuthenticated() || isSuperAdmin();
-      allow delete: if isAuthenticated() || isSuperAdmin();
+      allow update, delete: if isAuthenticated()
+        && (isSuperAdmin()
+          || isOrgAdmin(resource.data.orgId)
+          || request.auth.token.email == resource.data.email);
     }
   }
 }

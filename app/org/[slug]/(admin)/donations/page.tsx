@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { Banknote, RefreshCw } from 'lucide-react';
 import { PageHeader } from '@/components/shared/page-header';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
 import { DonationTable } from '@/components/donations/donation-table';
 import { ManualDonationForm } from '@/components/donations/manual-donation-form';
 import { useDonations } from '@/hooks/use-donations';
@@ -25,10 +26,11 @@ export default function DonationsPage() {
   const { slug } = useParams<{ slug: string }>();
   const { data: org } = useOrganizationBySlug(slug);
   const orgId = org?.id ?? '';
-  const { data: donations, isLoading } = useDonations(orgId);
-  const { data: transactions } = useTransactions(orgId);
-  const { data: withdrawals } = useWithdrawals(orgId);
+  const { data: donations, isLoading, isError: donationsError, refetch: refetchDonations } = useDonations(orgId);
+  const { data: transactions, isError: txnError, refetch: refetchTxns } = useTransactions(orgId);
+  const { data: withdrawals, isError: withdrawalsError, refetch: refetchWithdrawals } = useWithdrawals(orgId);
   const { data: pendingWithdrawals } = usePendingWithdrawals(orgId);
+  const hasError = donationsError || txnError || withdrawalsError;
   const { user } = useAuthStore();
   const requestWithdrawal = useRequestWithdrawal(orgId);
 
@@ -92,8 +94,19 @@ export default function DonationsPage() {
         eyebrow="Fundraising"
         title="Donations"
         description="Track donor contributions and settled balances"
-        action={<ManualDonationForm orgId={orgId} slug={slug} />}
+        action={<ManualDonationForm orgId={orgId} />}
       />
+
+      {hasError && (
+        <QueryErrorBanner
+          message="Unable to load donation records. Please retry."
+          onRetry={() => {
+            refetchDonations();
+            refetchTxns();
+            refetchWithdrawals();
+          }}
+        />
+      )}
 
       {(pendingCount > 0 || failedCount > 0) && (
         <div className="grid max-w-md grid-cols-2 divide-x overflow-hidden rounded-lg border border-border/80 bg-card tabular-nums">

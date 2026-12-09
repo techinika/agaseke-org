@@ -3,17 +3,51 @@ import {
   generateCorrelationId,
   getCorsOrigin,
   getProjectId,
+  isAllowedReturnUrl,
   jsonResp,
   errorResp,
   getFirebaseAccessToken,
   firestoreGet,
   firestoreQuery,
+  firestoreCreate,
+  firestoreSet,
   firestoreUpdate,
+  firestoreArrayUnion,
   firestoreIncrementField,
 } from './helpers';
+import { getBearerToken, verifyFirebaseToken } from './firebase-auth';
 import { initiatePayment as pesapalInitiate, verifyTransaction as pesapalVerify } from './pesapal';
 
-export default {
+const PLAN_LIMITS: Record<string, { maxMembers: number; platformFeeRate: number }> = {
+  starter: { maxMembers: 500, platformFeeRate: 0.1 },
+  growth: { maxMembers: 1000, platformFeeRate: 0.05 },
+  enterprise: { maxMembers: Infinity, platformFeeRate: 0.05 },
+};
+
+const RECONCILE_FETCH_LIMIT = 100;
+const RECONCILE_CHECK_CAP = 40;
+const PENDING_EXPIRY_MS = 48 * 60 * 60 * 1000;
+
+function roundCents(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function calculateFeeServer(amount: number, feePayer: 'org' | 'donor', plan: string) {
+  const safeAmount = Math.max(0, roundCents(amount));
+  const feeRate = PLAN_LIMITS[plan]?.platformFeeRate ?? 0.1;
+  if (feePayer === 'org') {
+    const totalToPay = safeAmount;
+    const platformFee = roundCents(safeAmount * feeRate);
+    const orgReceives = roundCents(safeAmount - platformFee);
+    return { totalToPay, platformFee, orgReceives };
+  }
+  const orgReceives = safeAmount;
+  const totalToPay = Math.ceil((safeAmount / (1 - feeRate)) * 100) / 100;
+  const platformFee = roundCents(totalToPay - orgReceives);
+  return { totalToPay, platformFee, orgReceives };
+}
+
+const worker = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -51,87 +85,401 @@ export default {
   },
 };
 
+export default worker;
+
 function verifyApiKey(request: Request, env: Env): boolean {
   const apiKey = request.headers.get('X-API-Key');
   return !!env.API_KEY && apiKey === env.API_KEY;
 }
 
-function isSafeHttpUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
-
 async function handleInitiate(request: Request, env: Env): Promise<Response> {
   const cid = generateCorrelationId('qi');
   try {
-    if (!verifyApiKey(request, env)) return errorResp('Unauthorized', 401, env, request);
+    const body = (await request.json()) as Record<string, unknown>;
+    const isInternalWorkerCall = verifyApiKey(request, env);
 
-    const body = await request.json();
-    const { depositId, amount, returnUrl, reason, email, name, orgName } = body as {
-      depositId: string;
-      amount: number;
-      returnUrl: string;
-      reason?: string;
-      email?: string;
-      name?: string;
-      slug?: string;
-      orgName?: string;
-    };
-
-    if (!depositId || typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || !returnUrl || !isSafeHttpUrl(returnUrl)) {
-      return errorResp('Missing or invalid fields: depositId, positive amount, valid returnUrl', 400, env, request);
+    // 1. Worker-to-worker subscription initiation (trusted internal caller with X-API-Key)
+    if (isInternalWorkerCall && typeof body.depositId === 'string' && !body.type) {
+      return handleInternalWorkerInitiate(body, request, env, cid);
     }
+
+    const checkoutType = body.type;
+    if (checkoutType !== 'donation' && checkoutType !== 'membership') {
+      return errorResp('Invalid checkout type', 400, env, request);
+    }
+
+    const orgId = typeof body.orgId === 'string' ? body.orgId.trim() : '';
+    const returnUrl = typeof body.returnUrl === 'string' ? body.returnUrl.trim() : '';
+    if (!orgId) {
+      return errorResp('Missing orgId', 400, env, request);
+    }
+
+    const projectId = getProjectId(env);
+    const accessToken = await getFirebaseAccessToken(env.FIREBASE_ADMIN_CLIENT_EMAIL, env.FIREBASE_ADMIN_PRIVATE_KEY);
+    const org = await firestoreGet('organizations', orgId, accessToken, projectId);
+    if (!org) {
+      return errorResp('Organization not found', 404, env, request);
+    }
+
+    const orgPlan = (org.subscriptionPlan as string) || 'starter';
+    const orgName = (org.name as string) || 'Organization';
+    const bearer = getBearerToken(request);
+    const decodedUser = bearer ? await verifyFirebaseToken(bearer, projectId) : null;
+
+    if (checkoutType === 'membership') {
+      if (!decodedUser) {
+        return errorResp('Sign in is required to join an organization', 401, env, request);
+      }
+
+      const tierId = typeof body.tierId === 'string' ? body.tierId.trim() : '';
+      if (!tierId) {
+        return errorResp('Missing tierId', 400, env, request);
+      }
+
+      const tier = await firestoreGet(`organizations/${orgId}/tiers`, tierId, accessToken, projectId);
+      if (!tier || tier.isActive === false) {
+        return errorResp('Membership tier not found or inactive', 404, env, request);
+      }
+
+      // Check plan member capacity server-side
+      const planInfo = PLAN_LIMITS[orgPlan] ?? PLAN_LIMITS.starter;
+      if (Number.isFinite(planInfo.maxMembers)) {
+        const [activeMembers, pendingMembers] = await Promise.all([
+          firestoreQuery('members', 'status', 'active', accessToken, projectId, `organizations/${orgId}`),
+          firestoreQuery('members', 'status', 'pending', accessToken, projectId, `organizations/${orgId}`),
+        ]);
+        const occupied = new Set([...activeMembers.map((m) => m.id), ...pendingMembers.map((m) => m.id)]);
+        if (!occupied.has(decodedUser.uid) && occupied.size >= planInfo.maxMembers) {
+          return errorResp(
+            `This organization has reached its plan limit of ${planInfo.maxMembers} members.`,
+            400,
+            env,
+            request
+          );
+        }
+      }
+
+      const rawPrice = Number(tier.price) || 0;
+      const feePayer = tier.platformFeePayer === 'donor' ? 'donor' : 'org';
+      const fees = calculateFeeServer(rawPrice, feePayer, orgPlan);
+      const isFreeTier = fees.totalToPay <= 0;
+
+      if (!isFreeTier && (!returnUrl || !isAllowedReturnUrl(returnUrl, request, env))) {
+        return errorResp('Invalid returnUrl', 400, env, request);
+      }
+
+      const depositId = crypto.randomUUID();
+      const now = new Date();
+      const billingCycle = (tier.billingCycle as string) || 'one_time';
+      const renewsAt =
+        billingCycle === 'monthly'
+          ? new Date(now.getTime() + 30 * 24 * 3600 * 1000)
+          : billingCycle === 'annual'
+            ? new Date(now.getTime() + 365 * 24 * 3600 * 1000)
+            : null;
+      const initialStatus = isFreeTier ? 'active' : 'pending';
+
+      const userProfile = await firestoreGet('users', decodedUser.uid, accessToken, projectId);
+      const memberDisplayName =
+        (typeof body.displayName === 'string' && body.displayName.trim()) ||
+        (userProfile?.displayName as string | undefined) ||
+        'Member';
+      const memberPhoto = (userProfile?.photoURL as string | null | undefined) ?? null;
+
+      const membershipId = await firestoreCreate(
+        'memberships',
+        {
+          orgId,
+          userId: decodedUser.uid,
+          tierId,
+          tierName: (tier.name as string) || 'Membership',
+          amount: fees.totalToPay,
+          depositId,
+          status: initialStatus,
+          startDate: now,
+          renewsAt,
+          autoRenew: !isFreeTier && billingCycle !== 'one_time',
+          createdAt: now,
+        },
+        accessToken,
+        projectId
+      );
+
+      await firestoreSet(
+        `organizations/${orgId}/members`,
+        decodedUser.uid,
+        {
+          userId: decodedUser.uid,
+          membershipId,
+          tierId,
+          status: initialStatus,
+          depositId,
+          joinedAt: now,
+          displayName: memberDisplayName,
+          photoURL: memberPhoto,
+        },
+        accessToken,
+        projectId
+      );
+
+      await firestoreArrayUnion('organizations', orgId, 'memberIds', [decodedUser.uid], accessToken, projectId);
+
+      if (isFreeTier) {
+        return jsonResp({ freeActivated: true, depositId }, 200, env, request);
+      }
+
+      const notificationId = env.PESAPAL_IPN_URL_ID;
+      if (!notificationId) {
+        return errorResp('PESAPAL_IPN_URL_ID not configured', 500, env, request);
+      }
+
+      const callbackUrl = returnUrl.replace('__DEPOSIT_ID__', encodeURIComponent(depositId));
+      const pesapalResult = await pesapalInitiate(
+        env.PESAPAL_BASE_URL,
+        env.PESAPAL_CONSUMER_KEY,
+        env.PESAPAL_CONSUMER_SECRET,
+        {
+          id: depositId,
+          amount: fees.totalToPay,
+          currency: 'USD',
+          description: `Membership ${(tier.name as string) || ''} for ${orgName}`.trim(),
+          callbackUrl,
+          notificationId,
+          billingAddress: {
+            email_address: (userProfile?.email as string) || decodedUser.email || 'support@quorum.org',
+            first_name: memberDisplayName.split(' ')[0] || 'Member',
+            last_name: memberDisplayName.split(' ').slice(1).join(' ') || '',
+          },
+        }
+      );
+
+      await firestoreCreate(
+        'transactions',
+        {
+          orgId,
+          userId: decodedUser.uid,
+          amount: fees.totalToPay,
+          platformFee: fees.platformFee,
+          orgReceives: fees.orgReceives,
+          currency: 'USD',
+          type: 'membership',
+          referenceId: depositId,
+          depositId,
+          orderTrackingId: pesapalResult.order_tracking_id,
+          status: 'pending',
+          paymentMethod: 'pesapal_card',
+          createdAt: now,
+        },
+        accessToken,
+        projectId
+      );
+
+      console.log(`[${cid}] Initiated server-validated membership checkout depositId=${depositId}`);
+      return jsonResp(
+        {
+          depositId,
+          redirectUrl: pesapalResult.redirect_url,
+          orderTrackingId: pesapalResult.order_tracking_id,
+        },
+        200,
+        env,
+        request
+      );
+    }
+
+    // Donation checkout
+    const rawAmount = Number(body.amount);
+    if (!Number.isFinite(rawAmount) || rawAmount < 1 || rawAmount > 1000000) {
+      return errorResp('Donation amount must be between 1 and 1,000,000 USD', 400, env, request);
+    }
+
+    if (!returnUrl || !isAllowedReturnUrl(returnUrl, request, env)) {
+      return errorResp('Invalid returnUrl', 400, env, request);
+    }
+
+    const campaignId = typeof body.campaignId === 'string' && body.campaignId.trim() ? body.campaignId.trim() : null;
+    const campaign = campaignId
+      ? await firestoreGet(`organizations/${orgId}/campaigns`, campaignId, accessToken, projectId)
+      : null;
+    if (campaignId && !campaign) {
+      return errorResp('Campaign not found', 404, env, request);
+    }
+
+    const intendedAmount = roundCents(rawAmount);
+    const feePayer = campaign?.platformFeePayer === 'donor' ? 'donor' : 'org';
+    const fees = calculateFeeServer(intendedAmount, feePayer, orgPlan);
+
+    const frequency =
+      body.frequency === 'monthly' || body.frequency === 'annual' ? body.frequency : 'one_time';
+    const donorName =
+      typeof body.donorName === 'string' && body.donorName.trim()
+        ? body.donorName.trim().slice(0, 120)
+        : 'Anonymous';
+    const donorEmail =
+      typeof body.donorEmail === 'string' && body.donorEmail.trim()
+        ? body.donorEmail.trim().slice(0, 200)
+        : null;
 
     const notificationId = env.PESAPAL_IPN_URL_ID;
     if (!notificationId) {
       return errorResp('PESAPAL_IPN_URL_ID not configured', 500, env, request);
     }
 
-    const result = await pesapalInitiate(env.PESAPAL_BASE_URL, env.PESAPAL_CONSUMER_KEY, env.PESAPAL_CONSUMER_SECRET, {
-      id: depositId,
-      amount: Math.round(amount * 100) / 100,
-      currency: 'USD',
-      description: reason || `Payment to ${orgName || 'Quorum'}`,
-      callbackUrl: returnUrl,
-      notificationId,
-      billingAddress: {
-        email_address: email || 'support@quorum.org',
-        first_name: name?.split(' ')[0] || 'Supporter',
-        last_name: name?.split(' ').slice(1).join(' ') || '',
-      },
-    });
+    const depositId = crypto.randomUUID();
+    const now = new Date();
+    const nextBillingDate =
+      frequency === 'monthly'
+        ? new Date(now.getTime() + 30 * 86400 * 1000)
+        : frequency === 'annual'
+          ? new Date(now.getTime() + 365 * 86400 * 1000)
+          : null;
 
-    const accessToken = await getFirebaseAccessToken(env.FIREBASE_ADMIN_CLIENT_EMAIL, env.FIREBASE_ADMIN_PRIVATE_KEY);
-    const projectId = getProjectId(env);
-
-    // Transactions use auto-generated Firestore IDs with depositId stored as a field
-    const matchingTxs = await firestoreQuery('transactions', 'depositId', depositId, accessToken, projectId);
-    if (matchingTxs.length > 0) {
-      await Promise.all(
-        matchingTxs.map((tx) =>
-          firestoreUpdate('transactions', tx.id, { orderTrackingId: result.order_tracking_id }, accessToken, projectId)
-        )
-      );
-    } else {
-      const directTx = await firestoreGet('transactions', depositId, accessToken, projectId);
-      if (directTx) {
-        await firestoreUpdate('transactions', depositId, { orderTrackingId: result.order_tracking_id }, accessToken, projectId);
-      } else {
-        console.warn(`[${cid}] No transaction found for depositId=${depositId} when saving orderTrackingId`);
+    const callbackUrl = returnUrl.replace('__DEPOSIT_ID__', encodeURIComponent(depositId));
+    const pesapalResult = await pesapalInitiate(
+      env.PESAPAL_BASE_URL,
+      env.PESAPAL_CONSUMER_KEY,
+      env.PESAPAL_CONSUMER_SECRET,
+      {
+        id: depositId,
+        amount: fees.totalToPay,
+        currency: 'USD',
+        description: `Donation to ${orgName}${campaign?.title ? ` for ${campaign.title as string}` : ''}`,
+        callbackUrl,
+        notificationId,
+        billingAddress: {
+          email_address: donorEmail || decodedUser?.email || 'support@quorum.org',
+          first_name: donorName.split(' ')[0] || 'Supporter',
+          last_name: donorName.split(' ').slice(1).join(' ') || '',
+        },
       }
-    }
+    );
 
-    console.log(`[${cid}] stored orderTrackingId=${result.order_tracking_id} for depositId=${depositId}`);
+    await firestoreCreate(
+      'donations',
+      {
+        orgId,
+        userId: decodedUser?.uid ?? null,
+        donorName,
+        donorEmail,
+        campaignId,
+        campaignName: (campaign?.title as string) || null,
+        intendedAmount,
+        amount: fees.totalToPay,
+        platformFee: fees.platformFee,
+        orgReceives: fees.orgReceives,
+        frequency,
+        status: 'pending',
+        depositId,
+        nextBillingDate,
+        createdAt: now,
+      },
+      accessToken,
+      projectId
+    );
 
-    return jsonResp({ redirectUrl: result.redirect_url, orderTrackingId: result.order_tracking_id }, 200, env, request);
+    await firestoreCreate(
+      'transactions',
+      {
+        orgId,
+        userId: decodedUser?.uid ?? null,
+        amount: fees.totalToPay,
+        platformFee: fees.platformFee,
+        orgReceives: fees.orgReceives,
+        currency: 'USD',
+        type: 'donation',
+        referenceId: depositId,
+        depositId,
+        orderTrackingId: pesapalResult.order_tracking_id,
+        status: 'pending',
+        paymentMethod: 'pesapal_card',
+        createdAt: now,
+      },
+      accessToken,
+      projectId
+    );
+
+    console.log(`[${cid}] Initiated server-validated donation checkout depositId=${depositId}`);
+    return jsonResp(
+      {
+        depositId,
+        redirectUrl: pesapalResult.redirect_url,
+        orderTrackingId: pesapalResult.order_tracking_id,
+      },
+      200,
+      env,
+      request
+    );
   } catch (err) {
     console.error(`[${cid}] initiate error`, err);
     return errorResp(err instanceof Error ? err.message : 'Payment initiation failed', 500, env, request);
   }
+}
+
+async function handleInternalWorkerInitiate(
+  body: Record<string, unknown>,
+  request: Request,
+  env: Env,
+  cid: string
+): Promise<Response> {
+  const { depositId, amount, returnUrl, reason, email, name, orgName } = body as {
+    depositId: string;
+    amount: number;
+    returnUrl: string;
+    reason?: string;
+    email?: string;
+    name?: string;
+    orgName?: string;
+  };
+
+  if (
+    !depositId ||
+    typeof amount !== 'number' ||
+    !Number.isFinite(amount) ||
+    amount <= 0 ||
+    !returnUrl ||
+    !isAllowedReturnUrl(returnUrl, request, env)
+  ) {
+    return errorResp('Missing or invalid fields: depositId, positive amount, valid returnUrl', 400, env, request);
+  }
+
+  const notificationId = env.PESAPAL_IPN_URL_ID;
+  if (!notificationId) {
+    return errorResp('PESAPAL_IPN_URL_ID not configured', 500, env, request);
+  }
+
+  const result = await pesapalInitiate(env.PESAPAL_BASE_URL, env.PESAPAL_CONSUMER_KEY, env.PESAPAL_CONSUMER_SECRET, {
+    id: depositId,
+    amount: roundCents(amount),
+    currency: 'USD',
+    description: reason || `Payment to ${orgName || 'Quorum'}`,
+    callbackUrl: returnUrl,
+    notificationId,
+    billingAddress: {
+      email_address: email || 'support@quorum.org',
+      first_name: name?.split(' ')[0] || 'Supporter',
+      last_name: name?.split(' ').slice(1).join(' ') || '',
+    },
+  });
+
+  const accessToken = await getFirebaseAccessToken(env.FIREBASE_ADMIN_CLIENT_EMAIL, env.FIREBASE_ADMIN_PRIVATE_KEY);
+  const projectId = getProjectId(env);
+
+  const matchingTxs = await firestoreQuery('transactions', 'depositId', depositId, accessToken, projectId);
+  if (matchingTxs.length > 0) {
+    await Promise.all(
+      matchingTxs.map((tx) =>
+        firestoreUpdate('transactions', tx.id, { orderTrackingId: result.order_tracking_id }, accessToken, projectId)
+      )
+    );
+  } else {
+    const directTx = await firestoreGet('transactions', depositId, accessToken, projectId);
+    if (directTx) {
+      await firestoreUpdate('transactions', depositId, { orderTrackingId: result.order_tracking_id }, accessToken, projectId);
+    }
+  }
+
+  console.log(`[${cid}] stored orderTrackingId=${result.order_tracking_id} for depositId=${depositId}`);
+  return jsonResp({ redirectUrl: result.redirect_url, orderTrackingId: result.order_tracking_id }, 200, env, request);
 }
 
 async function handleWebhook(request: Request, env: Env): Promise<Response> {
@@ -177,17 +525,17 @@ async function handleWebhook(request: Request, env: Env): Promise<Response> {
 async function handleFinalize(request: Request, env: Env): Promise<Response> {
   const cid = generateCorrelationId('pf');
   try {
-    if (!verifyApiKey(request, env)) return errorResp('Unauthorized', 401, env, request);
-
     const body = await request.json();
-    const { depositId } = body as { depositId: string };
+    const { depositId } = body as { depositId?: string };
 
-    if (!depositId) return errorResp('Missing depositId', 400, env, request);
+    if (!depositId || typeof depositId !== 'string' || depositId.length > 128) {
+      return errorResp('Missing or invalid depositId', 400, env, request);
+    }
 
     const accessToken = await getFirebaseAccessToken(env.FIREBASE_ADMIN_CLIENT_EMAIL, env.FIREBASE_ADMIN_PRIVATE_KEY);
     const projectId = getProjectId(env);
 
-    const txs = await firestoreQuery('transactions', 'depositId', depositId, accessToken, projectId);
+    const txs = await firestoreQuery('transactions', 'depositId', depositId, accessToken, projectId, undefined, 1);
     if (!txs.length) return jsonResp({ status: 'not_found' }, 200, env, request);
 
     const tx = txs[0];
@@ -227,13 +575,40 @@ async function handleReconcile(request: Request, env: Env): Promise<Response> {
     const accessToken = await getFirebaseAccessToken(env.FIREBASE_ADMIN_CLIENT_EMAIL, env.FIREBASE_ADMIN_PRIVATE_KEY);
     const projectId = getProjectId(env);
 
-    const pendingTxs = await firestoreQuery('transactions', 'status', 'pending', accessToken, projectId);
-    const results = { checked: 0, completed: 0, failed: 0, skipped: 0, errors: 0 };
+    const pendingTxs = await firestoreQuery(
+      'transactions',
+      'status',
+      'pending',
+      accessToken,
+      projectId,
+      undefined,
+      RECONCILE_FETCH_LIMIT
+    );
+    const results = { checked: 0, completed: 0, failed: 0, expired: 0, skipped: 0, errors: 0 };
+    const nowMs = Date.now();
 
     for (const tx of pendingTxs) {
       const depositId = tx.depositId as string | undefined;
       const trackingId = tx.orderTrackingId as string | undefined;
+
+      const createdAtMs = tx.createdAt ? new Date(tx.createdAt as string).getTime() : NaN;
+      if (depositId && Number.isFinite(createdAtMs) && nowMs - createdAtMs > PENDING_EXPIRY_MS) {
+        try {
+          await processFailed(depositId, 'Payment session expired', env, accessToken, projectId, cid);
+          results.expired++;
+        } catch (err) {
+          console.error(`[${cid}] failed to expire stale depositId=${depositId}`, err);
+          results.errors++;
+        }
+        continue;
+      }
+
       if (!depositId || !trackingId) {
+        results.skipped++;
+        continue;
+      }
+
+      if (results.checked >= RECONCILE_CHECK_CAP) {
         results.skipped++;
         continue;
       }
@@ -288,7 +663,7 @@ async function processCompleted(depositId: string, env: Env, accessToken: string
 
         const campaignId = donation.campaignId as string | undefined;
         const orgId = donation.orgId as string | undefined;
-        const orgReceives = (donation.orgReceives as number) || 0;
+        const orgReceives = (tx.orgReceives as number) || (donation.orgReceives as number) || 0;
         if (campaignId && orgId && orgReceives > 0) {
           console.log(`[${cid}] incrementing campaign ${campaignId} raisedAmount by ${orgReceives}`);
           await firestoreIncrementField(`organizations/${orgId}/campaigns`, campaignId, 'raisedAmount', orgReceives, accessToken, projectId);

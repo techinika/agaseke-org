@@ -1,8 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { queryDocuments, addDocument, updateDocument, deleteDocument } from '@/lib/firebase/firestore';
+import { queryDocuments, updateDocument, deleteDocument } from '@/lib/firebase/firestore';
 import { COLLECTIONS } from '@/lib/constants';
 import { Invitation } from '@/types/invitation';
-import { where, orderBy, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { where, orderBy, arrayUnion } from 'firebase/firestore';
 
 export function usePendingInvitations(email: string | undefined) {
   return useQuery({

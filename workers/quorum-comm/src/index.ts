@@ -10,6 +10,7 @@ import {
   getFirebaseAccessToken,
   firestoreGet,
 } from './helpers';
+import { getBearerToken, verifyFirebaseToken } from './firebase-auth';
 import { sendViaResend } from './resend';
 import {
   paymentConfirmationTemplate,
@@ -17,7 +18,7 @@ import {
   paymentReminderTemplate,
 } from './templates';
 
-export default {
+const worker = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -29,7 +30,7 @@ export default {
         headers: {
           'Access-Control-Allow-Origin': getCorsOrigin(request, env),
           'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
+          'Access-Control-Allow-Headers': 'Content-Type, X-API-Key, Authorization',
           'Vary': 'Origin',
         },
       });
@@ -58,6 +59,8 @@ export default {
   },
 };
 
+export default worker;
+
 function verifyApiKey(request: Request, env: Env): boolean {
   const apiKey = request.headers.get('X-API-Key');
   return !!env.API_KEY && apiKey === env.API_KEY;
@@ -73,9 +76,19 @@ function getAppUrl(env: Env): string {
   return env.APP_URL || 'https://quorum-org-app.vercel.app';
 }
 
-async function sendEmail(env: Env, to: string, subject: string, html: string, orgName?: string, cid?: string): Promise<void> {
-  const from = getFromAddress(env, orgName);
-  await sendViaResend(env.RESEND_API_KEY, { to, from, subject, html });
+async function sendEmail(
+  env: Env,
+  to: string,
+  subject: string,
+  html: string,
+  branding?: OrgBranding,
+  cid?: string
+): Promise<void> {
+  const senderName = branding?.smtpFromName || branding?.orgName;
+  const from = getFromAddress(env, senderName);
+  const rawReplyTo = branding?.smtpFromEmail || branding?.contactEmail;
+  const replyTo = isValidEmail(rawReplyTo) ? rawReplyTo.trim() : undefined;
+  await sendViaResend(env.RESEND_API_KEY, { to, from, replyTo, subject, html });
   if (cid) console.log(`[${cid}] Email sent to ${to}: ${subject}`);
 }
 
@@ -87,6 +100,8 @@ interface OrgBranding {
   contactEmail?: string;
   contactPhone?: string;
   footerText?: string;
+  smtpFromName?: string;
+  smtpFromEmail?: string;
   slug?: string;
   adminIds?: string[];
 }
@@ -101,6 +116,8 @@ function extractBranding(org: Record<string, unknown> | null): OrgBranding {
     contactEmail: org.contactEmail as string | undefined,
     contactPhone: org.contactPhone as string | undefined,
     footerText: org.footerText as string | undefined,
+    smtpFromName: org.smtpFromName as string | undefined,
+    smtpFromEmail: org.smtpFromEmail as string | undefined,
     slug: org.slug as string | undefined,
     adminIds: (org.adminIds as string[]) || [],
   };
@@ -115,16 +132,45 @@ async function getOrgBranding(orgId: string, env: Env): Promise<OrgBranding> {
 async function handleSend(request: Request, env: Env): Promise<Response> {
   const cid = generateCorrelationId('cs');
   try {
-    if (!verifyApiKey(request, env)) return errorResp('Unauthorized', 401, env, request);
-
+    const hasApiKey = verifyApiKey(request, env);
     const body = await request.json();
-    const { to, subject, html } = body as EmailRequest;
+    const { to, subject, html, orgId } = body as EmailRequest;
 
     if (!isValidEmail(to) || !subject || !html) {
       return errorResp('Missing or invalid fields: to, subject, html', 400, env, request);
     }
 
-    await sendEmail(env, to.trim(), subject, html, undefined, cid);
+    let branding: OrgBranding | undefined;
+    if (hasApiKey) {
+      branding = orgId ? await getOrgBranding(orgId, env).catch(() => undefined) : undefined;
+    } else {
+      const token = getBearerToken(request);
+      if (!token) return errorResp('Unauthorized', 401, env, request);
+
+      const projectId = getProjectId(env);
+      const decoded = await verifyFirebaseToken(token, projectId);
+      if (!decoded) return errorResp('Invalid token', 401, env, request);
+
+      if (!orgId) {
+        return errorResp('orgId is required for authenticated email dispatch', 400, env, request);
+      }
+
+      const accessToken = await getFirebaseAccessToken(env.FIREBASE_ADMIN_CLIENT_EMAIL, env.FIREBASE_ADMIN_PRIVATE_KEY);
+      const [org, userDoc] = await Promise.all([
+        firestoreGet('organizations', orgId, accessToken, projectId),
+        firestoreGet('users', decoded.uid, accessToken, projectId),
+      ]);
+      if (!org) return errorResp('Organization not found', 404, env, request);
+
+      const adminIds = (org.adminIds as string[]) || [];
+      const isSuperAdmin = userDoc?.isAdmin === true;
+      if (!adminIds.includes(decoded.uid) && !isSuperAdmin) {
+        return errorResp('Forbidden', 403, env, request);
+      }
+      branding = extractBranding(org);
+    }
+
+    await sendEmail(env, to.trim(), subject, html, branding, cid);
     return jsonResp({ success: true, correlationId: cid }, 200, env, request);
   } catch (error) {
     console.error(`[${cid}] Send failed:`, error);
@@ -174,7 +220,7 @@ async function handleSendConfirmation(request: Request, env: Env): Promise<Respo
     });
 
     const subject = `${type === 'donation' ? 'Donation Receipt' : 'Payment Confirmed'} — ${branding.orgName || 'Organization'}`;
-    await sendEmail(env, to.trim(), subject, html, branding.orgName, cid);
+    await sendEmail(env, to.trim(), subject, html, branding, cid);
 
     console.log(`[${cid}] Confirmation sent to ${to} for ${currency} ${amount}`);
     return jsonResp({ success: true, correlationId: cid }, 200, env, request);
@@ -226,7 +272,7 @@ async function handleSendFailure(request: Request, env: Env): Promise<Response> 
       appUrl,
     });
 
-    await sendEmail(env, to.trim(), `Payment Failed — ${branding.orgName || 'Organization'}`, html, branding.orgName, cid);
+    await sendEmail(env, to.trim(), `Payment Failed — ${branding.orgName || 'Organization'}`, html, branding, cid);
 
     console.log(`[${cid}] Failure notification sent to ${to}`);
     return jsonResp({ success: true, correlationId: cid }, 200, env, request);
@@ -277,7 +323,7 @@ async function handleSendReminder(request: Request, env: Env): Promise<Response>
       appUrl,
     });
 
-    await sendEmail(env, to.trim(), `Renewal Reminder — ${branding.orgName || 'Organization'}`, html, branding.orgName, cid);
+    await sendEmail(env, to.trim(), `Renewal Reminder — ${branding.orgName || 'Organization'}`, html, branding, cid);
 
     console.log(`[${cid}] Reminder sent to ${to}`);
     return jsonResp({ success: true, correlationId: cid }, 200, env, request);
@@ -324,7 +370,7 @@ async function handleNotifyAdmins(request: Request, env: Env): Promise<Response>
     );
 
     const results = await Promise.allSettled(
-      emails.map((email) => sendEmail(env, email, subject, html, branding.orgName, cid))
+      emails.map((email) => sendEmail(env, email, subject, html, branding, cid))
     );
     const sentCount = results.filter((r) => r.status === 'fulfilled').length;
 

@@ -11,13 +11,11 @@ import { OrgNotFound } from '@/components/shared/org-not-found';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
 import { useAuthStore } from '@/store/auth-store';
 import { useCampaigns } from '@/hooks/use-campaigns';
-import { CURRENCY, COLLECTIONS } from '@/lib/constants';
+import { CURRENCY } from '@/lib/constants';
 import { calculateFee } from '@/lib/fees';
-import { addDocument } from '@/lib/firebase/firestore';
-import { generateOrderId, getReturnUrl } from '@/lib/pesapal';
+import { getReturnUrl } from '@/lib/order-utils';
 import { WORKERS } from '@/lib/workers';
 import { toast } from 'sonner';
-import { Timestamp } from 'firebase/firestore';
 import type { Organization } from '@/types/organization';
 import type { OrgServerData } from '@/lib/firebase/server';
 
@@ -57,73 +55,39 @@ export default function DonationCheckoutClient({ slug, initialOrg }: DonationChe
   async function handlePay() {
     if (!org || amount < 1 || !feeBreakdown) return;
     setIsProcessing(true);
-    const orderId = generateOrderId();
     try {
-      const now = Timestamp.now();
-      const totalToPay = feeBreakdown.totalToPay;
-      const returnUrl = getReturnUrl(slug, orderId, 'donation');
-
-      await addDocument(COLLECTIONS.DONATIONS, {
-        orgId: org.id,
-        userId: user?.uid ?? null,
-        donorName,
-        donorEmail: donorEmail || null,
-        campaignId: campaignId || null,
-        campaignName: campaign?.title || null,
-        intendedAmount: amount,
-        amount: totalToPay,
-        platformFee: feeBreakdown.platformFee,
-        orgReceives: feeBreakdown.orgReceives,
-        frequency,
-        status: 'pending',
-        depositId: orderId,
-        nextBillingDate: frequency !== 'one_time'
-          ? new Timestamp(now.seconds + (frequency === 'monthly' ? 30 : 365) * 86400, 0)
-          : null,
-        createdAt: now,
-      });
-
-      const txData: Record<string, unknown> = {
-        orgId: org.id,
-        userId: user?.uid ?? null,
-        amount: totalToPay,
-        platformFee: feeBreakdown.platformFee,
-        orgReceives: feeBreakdown.orgReceives,
-        currency: 'USD',
-        type: 'donation',
-        referenceId: orderId,
-        depositId: orderId,
-        status: 'pending',
-        paymentMethod: 'pesapal_card',
-        createdAt: now,
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
       };
-
-      await addDocument(COLLECTIONS.TRANSACTIONS, txData);
+      if (user) {
+        const token = await user.getIdToken();
+        headers['Authorization'] = `Bearer ${token}`;
+      }
 
       const res = await fetch(`${WORKERS.payments.url}/initiate`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-API-Key': WORKERS.payments.apiKey,
-        },
+        headers,
         body: JSON.stringify({
-          depositId: orderId,
-          amount: totalToPay,
-          returnUrl,
-          reason: `Donation to ${org.name}${campaignId ? ` for ${campaign?.title || 'campaign'}` : ''}`,
-          email: donorEmail || user?.email || undefined,
-          name: donorName || 'Supporter',
-          slug,
-          orgName: org.name,
+          type: 'donation',
+          orgId: org.id,
+          campaignId: campaignId || null,
+          amount,
+          frequency,
+          donorName,
+          donorEmail: donorEmail || undefined,
+          returnUrl: getReturnUrl(slug, '__DEPOSIT_ID__', 'donation'),
         }),
       });
 
       if (!res.ok) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         throw new Error(err.error || 'Failed to initiate payment');
       }
 
       const { redirectUrl } = await res.json();
+      if (!redirectUrl) {
+        throw new Error('Payment link was not returned by payment worker');
+      }
       window.location.href = redirectUrl;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Payment initiation failed');

@@ -6,16 +6,7 @@ import { Building2, Home, Layers, Tag, HelpCircle, LogIn } from 'lucide-react';
 import { useAuthStore } from '@/store/auth-store';
 import { cn } from '@/lib/utils';
 
-interface MobileNavLink {
-  href: string;
-  label: string;
-}
-
-interface MobileNavProps {
-  navLinks?: MobileNavLink[];
-}
-
-export function MobileNav({ navLinks: _navLinks }: MobileNavProps) {
+export function MobileNav() {
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuthStore();

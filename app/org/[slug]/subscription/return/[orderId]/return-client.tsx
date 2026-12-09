@@ -44,7 +44,6 @@ export function SubscriptionReturnClient({ slug, orderId }: SubscriptionReturnCl
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-API-Key': WORKERS.payments.apiKey,
           },
           body: JSON.stringify({ depositId: orderId }),
         });

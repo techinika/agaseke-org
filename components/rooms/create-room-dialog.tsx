@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -63,7 +64,7 @@ function RoomFormContent({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || isSubmitting) return;
     await onSubmit({
       name: name.trim(),
       description: description.trim(),
@@ -126,34 +127,43 @@ function RoomFormContent({
           </Select>
         </div>
 
-        {type === 'tier_restricted' && (
-          <div className="space-y-2">
-            <Label>Allowed membership tiers</Label>
-            {tiers.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No tiers available. Create membership tiers first.</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {tiers.map((tier) => (
-                  <button
-                    key={tier.id}
-                    type="button"
-                    onClick={() => toggleTier(tier.id)}
-                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                      allowedTierIds.includes(tier.id)
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-input hover:border-primary/50 hover:bg-primary/5'
-                    }`}
-                  >
-                    {tier.name}
-                  </button>
-                ))}
-              </div>
-            )}
-            {allowedTierIds.length === 0 && (
-              <p className="text-xs text-muted-foreground">Select at least one tier to restrict access.</p>
-            )}
-          </div>
-        )}
+        <AnimatePresence initial={false}>
+          {type === 'tier_restricted' && (
+            <motion.div
+              key="tier-restricted-fields"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="space-y-2"
+            >
+              <Label>Allowed membership tiers</Label>
+              {tiers.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No tiers available. Create membership tiers first.</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {tiers.map((tier) => (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      onClick={() => toggleTier(tier.id)}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                        allowedTierIds.includes(tier.id)
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-input hover:border-primary/50 hover:bg-primary/5'
+                      }`}
+                    >
+                      {tier.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {allowedTierIds.length === 0 && (
+                <p className="text-xs text-muted-foreground">Select at least one tier to restrict access.</p>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       <DialogFooter>
@@ -186,12 +196,22 @@ export function CreateRoomDialog({
   editingRoom,
   tiers = [],
 }: CreateRoomDialogProps) {
-  const formKey = open ? (editingRoom?.id ?? '__new__') : '__closed__';
+  const [formSession, setFormSession] = useState(0);
+  const contentKey = `${editingRoom?.id ?? '__new__'}-${formSession}`;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent key={formKey} className="sm:max-w-md">
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => onOpenChange(nextOpen)}
+      onExitComplete={() => {
+        if (!open) {
+          setFormSession((n) => n + 1);
+        }
+      }}
+    >
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <RoomFormContent
+          key={contentKey}
           editingRoom={editingRoom}
           tiers={tiers}
           onSubmit={onSubmit}

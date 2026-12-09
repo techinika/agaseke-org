@@ -62,9 +62,10 @@ export default function RoomsPage() {
     allowedTierIds: string[];
   }) {
     try {
-      await createRoom.mutateAsync(data);
+      await createRoom.mutateAsync({ ...data, createdBy: user?.uid ?? '' });
       toast.success('Room created');
       setDialogOpen(false);
+      setEditingRoom(null);
     } catch {
       toast.error('Failed to create room');
     }
@@ -127,6 +128,7 @@ export default function RoomsPage() {
             rooms={rooms ?? []}
             selectedRoomId={selectedRoom?.id ?? null}
             onSelect={handleSelectRoom}
+            canCreate={!!isAdmin}
             onCreateClick={() => {
               setEditingRoom(null);
               setDialogOpen(true);

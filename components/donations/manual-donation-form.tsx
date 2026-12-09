@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { UserPlus } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,14 +20,13 @@ import { toast } from 'sonner';
 
 interface ManualDonationFormProps {
   orgId: string;
-  slug: string;
 }
 
 function generateId(): string {
   return crypto.randomUUID();
 }
 
-export function ManualDonationForm({ orgId, slug }: ManualDonationFormProps) {
+export function ManualDonationForm({ orgId }: ManualDonationFormProps) {
   const [open, setOpen] = useState(false);
   const [donorName, setDonorName] = useState('');
   const [donorEmail, setDonorEmail] = useState('');
@@ -95,7 +95,6 @@ export function ManualDonationForm({ orgId, slug }: ManualDonationFormProps) {
       });
 
       toast.success(`Donation of ${CURRENCY} ${amountNum} registered from ${donorName}`);
-      resetForm();
       setOpen(false);
     } catch {
       toast.error('Failed to register donation');
@@ -103,12 +102,18 @@ export function ManualDonationForm({ orgId, slug }: ManualDonationFormProps) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={setOpen}
+      onExitComplete={() => {
+        if (!open) resetForm();
+      }}
+    >
       <DialogTrigger render={<Button variant="outline" />}>
         <UserPlus className="mr-2 size-4" />
         Register donation
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Register manual donation</DialogTitle>
         </DialogHeader>
@@ -147,11 +152,20 @@ export function ManualDonationForm({ orgId, slug }: ManualDonationFormProps) {
               placeholder="0.00"
               required
             />
-            {fees && (
-              <p className="text-xs text-muted-foreground">
-                Org receives {CURRENCY} {fees.orgReceives} (platform fee: {CURRENCY} {fees.platformFee})
-              </p>
-            )}
+            <AnimatePresence initial={false}>
+              {fees && (
+                <motion.p
+                  key="fee-summary"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  className="text-xs text-muted-foreground"
+                >
+                  Org receives {CURRENCY} {fees.orgReceives} (platform fee: {CURRENCY} {fees.platformFee})
+                </motion.p>
+              )}
+            </AnimatePresence>
           </div>
 
           {campaigns && campaigns.length > 0 && (

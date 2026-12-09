@@ -60,7 +60,7 @@ export function PublicNav() {
         </div>
       </header>
 
-      <MobileNav navLinks={navLinks} />
+      <MobileNav />
     </>
   );
 }

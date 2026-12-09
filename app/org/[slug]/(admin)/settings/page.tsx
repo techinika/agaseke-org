@@ -34,16 +34,11 @@ export default function SettingsPage() {
   const [logoURL, setLogoURL] = useState(() => org?.logoURL ?? '');
   const [coverURL, setCoverURL] = useState(() => org?.coverURL ?? '');
 
-  const [smtpHost, setSmtpHost] = useState(() => org?.smtpHost ?? '');
-  const [smtpPort, setSmtpPort] = useState(() => String(org?.smtpPort ?? 587));
-  const [smtpUser, setSmtpUser] = useState(() => org?.smtpUser ?? '');
-  const [smtpPass, setSmtpPass] = useState('');
   const [smtpFromEmail, setSmtpFromEmail] = useState(() => org?.smtpFromEmail ?? '');
   const [smtpFromName, setSmtpFromName] = useState(() => org?.smtpFromName ?? '');
   const [brandColor, setBrandColor] = useState(() => org?.brandColor ?? '#FF0000');
   const [category, setCategory] = useState(() => org?.category ?? '');
   const [country, setCountry] = useState(() => org?.country ?? '');
-  const [hasSmtpPass, setHasSmtpPass] = useState(() => !!org?.smtpPass);
 
   const [bankName, setBankName] = useState(() => org?.bankName ?? '');
   const [bankAccountName, setBankAccountName] = useState(() => org?.bankAccountName ?? '');
@@ -56,11 +51,8 @@ export default function SettingsPage() {
   const [contactPhone, setContactPhone] = useState(() => org?.contactPhone ?? '');
   const [footerText, setFooterText] = useState(() => org?.footerText ?? '');
 
-  const [savingSmtp, setSavingSmtp] = useState(false);
-
   const logoInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
-  const smtpPassChangedRef = useRef(false);
   const [logoUploading, setLogoUploading] = useState(false);
   const [coverUploading, setCoverUploading] = useState(false);
 
@@ -83,12 +75,6 @@ export default function SettingsPage() {
     setDescription(org.description);
     setLogoURL(org.logoURL ?? '');
     setCoverURL(org.coverURL ?? '');
-    setSmtpHost(org.smtpHost ?? '');
-    setSmtpPort(String(org.smtpPort ?? 587));
-    setSmtpUser(org.smtpUser ?? '');
-    setSmtpPass('');
-    setHasSmtpPass(!!org.smtpPass);
-    smtpPassChangedRef.current = false;
     setSmtpFromEmail(org.smtpFromEmail ?? '');
     setSmtpFromName(org.smtpFromName ?? '');
     setBrandColor(org.brandColor ?? '#FF0000');
@@ -123,50 +109,21 @@ export default function SettingsPage() {
     }
   }
 
-  async function handleSaveSmtp() {
-    if (!org || !user) {
-      toast.error('You must be signed in to save email settings');
+  async function handleSaveEmailSender() {
+    if (!org) return;
+    const trimmedReplyTo = smtpFromEmail.trim();
+    if (trimmedReplyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedReplyTo)) {
+      toast.error('Please enter a valid Reply-To email address');
       return;
     }
-    if (smtpFromEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(smtpFromEmail.trim())) {
-      toast.error('Please enter a valid From Email address');
-      return;
-    }
-    setSavingSmtp(true);
     try {
-      const body: Record<string, unknown> = {
-        orgId: org.id,
-        smtpHost,
-        smtpPort: smtpPort ? parseInt(smtpPort, 10) : null,
-        smtpUser,
-        smtpFromEmail: smtpFromEmail.trim(),
-        smtpFromName,
-      };
-      if (smtpPassChangedRef.current) {
-        body.smtpPass = smtpPass || '';
-      }
-      const token = await user.getIdToken();
-      const res = await fetch('/api/org/smtp', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify(body),
+      await updateOrg.mutateAsync({
+        smtpFromEmail: trimmedReplyTo || null,
+        smtpFromName: smtpFromName.trim() || null,
       });
-      if (!res.ok) {
-        const errBody = await res.json().catch(() => ({}));
-        throw new Error(errBody.error || 'Failed to save email settings');
-      }
-      setHasSmtpPass(smtpPassChangedRef.current ? !!smtpPass : hasSmtpPass);
-      if (smtpPassChangedRef.current) {
-        smtpPassChangedRef.current = false;
-      }
-      toast.success('Email settings saved');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save email settings');
-    } finally {
-      setSavingSmtp(false);
+      toast.success('Email sender settings saved');
+    } catch {
+      toast.error('Failed to save email sender settings');
     }
   }
 
@@ -174,11 +131,11 @@ export default function SettingsPage() {
     if (!org) return;
     try {
       await updateOrg.mutateAsync({
-        bankName: bankName || undefined,
-        bankAccountName: bankAccountName || undefined,
-        bankAccountNumber: bankAccountNumber || undefined,
-        swiftCode: swiftCode || undefined,
-        bankAddress: bankAddress || undefined,
+        bankName: bankName.trim() || null,
+        bankAccountName: bankAccountName.trim() || null,
+        bankAccountNumber: bankAccountNumber.trim() || null,
+        swiftCode: swiftCode.trim() || null,
+        bankAddress: bankAddress.trim() || null,
       });
       toast.success('Payout settings saved');
     } catch {
@@ -190,10 +147,10 @@ export default function SettingsPage() {
     if (!org) return;
     try {
       await updateOrg.mutateAsync({
-        websiteUrl: websiteUrl || undefined,
-        contactEmail: contactEmail || undefined,
-        contactPhone: contactPhone || undefined,
-        footerText: footerText || undefined,
+        websiteUrl: websiteUrl.trim() || null,
+        contactEmail: contactEmail.trim() || null,
+        contactPhone: contactPhone.trim() || null,
+        footerText: footerText.trim() || null,
       });
       toast.success('Branding settings saved');
     } catch {
@@ -236,9 +193,10 @@ export default function SettingsPage() {
     allowedTierIds: string[];
   }) {
     try {
-      await createRoom.mutateAsync(data);
+      await createRoom.mutateAsync({ ...data, createdBy: user?.uid ?? '' });
       toast.success('Room created');
       setRoomDialogOpen(false);
+      setEditingRoom(null);
     } catch {
       toast.error('Failed to create room');
     }
@@ -502,80 +460,38 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="font-display text-lg">Email Settings</CardTitle>
-          <CardDescription>Configure custom SMTP for transactional notifications</CardDescription>
+          <CardTitle className="font-display text-lg">Email Sender Identity</CardTitle>
+          <CardDescription>Customize how transactional receipts and notifications appear to recipients</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {isAdmin ? (
             <>
               <p className="text-xs text-muted-foreground">
-                By default, emails are sent through the system provider. Add your SMTP credentials to send from your own domain.
+                Transactional emails are delivered through the Quorum communications worker. Customize your sender display name and reply-to address below.
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="smtpHost">SMTP Host</Label>
-                  <Input
-                    id="smtpHost"
-                    value={smtpHost}
-                    onChange={(e) => setSmtpHost(e.target.value)}
-                    placeholder="smtp.example.com"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="smtpPort">SMTP Port</Label>
-                  <Input
-                    id="smtpPort"
-                    value={smtpPort}
-                    onChange={(e) => setSmtpPort(e.target.value)}
-                    placeholder="587"
-                    className="font-mono"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="smtpUser">SMTP Username</Label>
-                  <Input
-                    id="smtpUser"
-                    value={smtpUser}
-                    onChange={(e) => setSmtpUser(e.target.value)}
-                    placeholder="user@example.com"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="smtpPass">SMTP Password</Label>
-                  <Input
-                    id="smtpPass"
-                    type="password"
-                    value={smtpPass}
-                    onChange={(e) => { setSmtpPass(e.target.value); smtpPassChangedRef.current = true; }}
-                    placeholder={hasSmtpPass ? 'Leave empty to keep current password' : '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'}
-                  />
-                  {hasSmtpPass && (
-                    <p className="text-xs text-muted-foreground">
-                      An SMTP password is stored securely. Leave empty to keep it unchanged.
-                    </p>
-                  )}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="smtpFromEmail">From Email</Label>
-                  <Input
-                    id="smtpFromEmail"
-                    value={smtpFromEmail}
-                    onChange={(e) => setSmtpFromEmail(e.target.value)}
-                    placeholder="noreply@example.com"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="smtpFromName">From Name</Label>
+                  <Label htmlFor="smtpFromName">Sender Display Name</Label>
                   <Input
                     id="smtpFromName"
                     value={smtpFromName}
                     onChange={(e) => setSmtpFromName(e.target.value)}
-                    placeholder="Organization Name"
+                    placeholder={org.name || 'Organization Name'}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="smtpFromEmail">Reply-To Email</Label>
+                  <Input
+                    id="smtpFromEmail"
+                    type="email"
+                    value={smtpFromEmail}
+                    onChange={(e) => setSmtpFromEmail(e.target.value)}
+                    placeholder="support@example.com"
                   />
                 </div>
               </div>
-              <Button onClick={handleSaveSmtp} disabled={savingSmtp}>
-                {savingSmtp ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Mail className="mr-2 size-4" />}
+              <Button onClick={handleSaveEmailSender} disabled={updateOrg.isPending}>
+                {updateOrg.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Mail className="mr-2 size-4" />}
                 Save email settings
               </Button>
             </>

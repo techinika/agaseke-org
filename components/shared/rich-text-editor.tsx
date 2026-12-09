@@ -17,7 +17,7 @@ import {
   List,
   ListOrdered,
   Link,
-  Image,
+  Image as ImageIcon,
   Video,
   Minus,
 } from 'lucide-react';
@@ -149,7 +149,7 @@ export function RichTextEditor({ value, onChange, placeholder = 'Start writing..
           <Link className="size-4" />
         </ToolbarButton>
         <ToolbarButton onClick={addImage} title="Image">
-          <Image className="size-4" />
+          <ImageIcon className="size-4" />
         </ToolbarButton>
         <ToolbarButton onClick={addVideo} title="Video embed">
           <Video className="size-4" />

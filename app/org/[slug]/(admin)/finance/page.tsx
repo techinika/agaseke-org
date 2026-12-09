@@ -20,6 +20,7 @@ import { format } from 'date-fns';
 import { Timestamp } from 'firebase/firestore';
 import { PageHeader } from '@/components/shared/page-header';
 import { StatCard } from '@/components/shared/stat-card';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
 import {
   PrintPreviewDialog,
   toPrintableOrg,
@@ -75,12 +76,13 @@ function roundCents(n: number): number {
 
 export default function FinancePage() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: org } = useOrganizationBySlug(slug);
+  const { data: org, isError: orgError, refetch: refetchOrg } = useOrganizationBySlug(slug);
   const orgId = org?.id ?? '';
-  const { data: transactions } = useTransactions(orgId);
-  const { data: memberships } = useMemberships(orgId);
-  const { data: withdrawals } = useWithdrawals(orgId);
+  const { data: transactions, isError: txnError, refetch: refetchTxns } = useTransactions(orgId);
+  const { data: memberships, isError: membershipsError, refetch: refetchMemberships } = useMemberships(orgId);
+  const { data: withdrawals, isError: withdrawalsError, refetch: refetchWithdrawals } = useWithdrawals(orgId);
   const { data: pendingWithdrawals } = usePendingWithdrawals(orgId);
+  const hasError = orgError || txnError || membershipsError || withdrawalsError;
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [printDoc, setPrintDoc] = useState<PrintableDocumentData | null>(null);
   const { user } = useAuthStore();
@@ -329,6 +331,18 @@ export default function FinancePage() {
           </div>
         }
       />
+
+      {hasError && (
+        <QueryErrorBanner
+          message="Unable to load financial ledger or withdrawal records. Please retry."
+          onRetry={() => {
+            refetchOrg();
+            refetchTxns();
+            refetchMemberships();
+            refetchWithdrawals();
+          }}
+        />
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard

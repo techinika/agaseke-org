@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, MessageSquare } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import PublicOrgHeader from '@/components/shared/public-org-header';
@@ -10,10 +10,13 @@ import PublicOrgFooter from '@/components/shared/public-org-footer';
 import { EmptyState } from '@/components/shared/empty-state';
 import { RoomList } from '@/components/rooms/room-list';
 import { ChatView } from '@/components/rooms/chat-view';
-import { useRooms, useRoomMessages, useSendMessage } from '@/hooks/use-rooms';
+import { CreateRoomDialog } from '@/components/rooms/create-room-dialog';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { useRooms, useRoomMessages, useSendMessage, useCreateRoom, useUpdateRoom, useDeleteRoom } from '@/hooks/use-rooms';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
 import { useAuthStore } from '@/store/auth-store';
 import { useUserMembership } from '@/hooks/use-memberships';
+import { useTiers } from '@/hooks/use-tiers';
 import { Room } from '@/types/room';
 import { toast } from 'sonner';
 import { BrandColorWrapper } from '@/components/shared/brand-color-wrapper';
@@ -33,11 +36,16 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
   const org = (queryOrg ?? initialOrg) as Organization | null | undefined;
   const orgId = org?.id ?? '';
   const { data: membership, isLoading: membershipLoading } = useUserMembership(orgId, user?.uid ?? '');
-  const isMember = !!membership && membership.status === 'active';
+  const isAdmin = !!user && !!org?.adminIds?.includes(user.uid);
+  const isMember = (!!membership && membership.status === 'active') || isAdmin;
 
   const { data: rooms, isLoading: roomsLoading } = useRooms(orgId);
+  const { data: tiers } = useTiers(orgId);
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
   const [showMobileList, setShowMobileList] = useState(true);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingRoom, setEditingRoom] = useState<Room | null>(null);
+  const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
 
   const { messages, isLoading: messagesLoading } = useRoomMessages(
     orgId,
@@ -45,6 +53,9 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
   );
 
   const sendMessage = useSendMessage(orgId, selectedRoom?.id ?? '');
+  const createRoom = useCreateRoom(orgId);
+  const updateRoom = useUpdateRoom(orgId);
+  const deleteRoom = useDeleteRoom(orgId);
 
   async function handleSendMessage(content: string, imageURL?: string) {
     if (!user || !selectedRoom) return;
@@ -56,6 +67,51 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
       imageURL,
       edited: false,
     });
+  }
+
+  async function handleCreateRoom(data: {
+    name: string;
+    description: string;
+    type: Room['type'];
+    allowedTierIds: string[];
+  }) {
+    try {
+      await createRoom.mutateAsync({ ...data, createdBy: user?.uid ?? '' });
+      toast.success('Room created');
+      setDialogOpen(false);
+      setEditingRoom(null);
+    } catch {
+      toast.error('Failed to create room');
+    }
+  }
+
+  async function handleUpdateRoom(data: {
+    name: string;
+    description: string;
+    type: Room['type'];
+    allowedTierIds: string[];
+  }) {
+    if (!editingRoom) return;
+    try {
+      await updateRoom.mutateAsync({ roomId: editingRoom.id, data });
+      toast.success('Room updated');
+      setDialogOpen(false);
+      setEditingRoom(null);
+    } catch {
+      toast.error('Failed to update room');
+    }
+  }
+
+  async function confirmDeleteRoom() {
+    if (!roomToDelete) return;
+    try {
+      await deleteRoom.mutateAsync(roomToDelete.id);
+      if (selectedRoom?.id === roomToDelete.id) setSelectedRoom(null);
+      toast.success('Room deleted');
+      setRoomToDelete(null);
+    } catch {
+      toast.error('Failed to delete room');
+    }
   }
 
   function handleSelectRoom(room: Room) {
@@ -141,23 +197,78 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
                 rooms={rooms ?? []}
                 selectedRoomId={selectedRoom?.id ?? null}
                 onSelect={handleSelectRoom}
-                onCreateClick={() => toast.info('Create rooms from the admin panel')}
+                canCreate={isAdmin}
+                onCreateClick={() => {
+                  setEditingRoom(null);
+                  setDialogOpen(true);
+                }}
                 isLoading={roomsLoading}
               />
             </div>
-            <div className={`flex-1 ${showMobileList ? 'hidden sm:block' : 'block'}`}>
-              <ChatView
-                room={selectedRoom}
-                messages={messages}
-                isMessagesLoading={messagesLoading}
-                onSendMessage={handleSendMessage}
-                isSending={sendMessage.isPending}
-              />
+            <div className={`flex flex-1 flex-col ${showMobileList ? 'hidden sm:flex' : 'flex'}`}>
+              {selectedRoom && isAdmin && (
+                <div className="flex items-center justify-end gap-1 border-b border-border/80 px-3 py-1.5">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => {
+                      setEditingRoom(selectedRoom);
+                      setDialogOpen(true);
+                    }}
+                    title="Edit room"
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => setRoomToDelete(selectedRoom)}
+                    title="Delete room"
+                    aria-label="Delete room"
+                    className="hover:text-destructive"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              )}
+              <div className="flex-1 overflow-hidden">
+                <ChatView
+                  room={selectedRoom}
+                  messages={messages}
+                  isMessagesLoading={messagesLoading}
+                  onSendMessage={handleSendMessage}
+                  isSending={sendMessage.isPending}
+                />
+              </div>
             </div>
           </div>
         </div>
         <PublicOrgFooter />
       </div>
+
+      {isAdmin && (
+        <>
+          <CreateRoomDialog
+            open={dialogOpen}
+            onOpenChange={(open) => { setDialogOpen(open); if (!open) setEditingRoom(null); }}
+            onSubmit={editingRoom ? handleUpdateRoom : handleCreateRoom}
+            isSubmitting={createRoom.isPending || updateRoom.isPending}
+            editingRoom={editingRoom}
+            tiers={tiers ?? []}
+          />
+
+          <ConfirmDialog
+            open={!!roomToDelete}
+            onOpenChange={(open) => { if (!open) setRoomToDelete(null); }}
+            title="Delete chat room"
+            description={`Delete "${roomToDelete?.name ?? ''}"? All messages in this room will become inaccessible.`}
+            confirmLabel="Delete room"
+            variant="destructive"
+            isPending={deleteRoom.isPending}
+            onConfirm={confirmDeleteRoom}
+          />
+        </>
+      )}
     </BrandColorWrapper>
   );
 }

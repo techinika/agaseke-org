@@ -25,23 +25,23 @@ export interface Organization {
   subscriptionEndDate?: Timestamp;
 
   // Email/SMTP settings (optional — org can configure custom SMTP)
-  smtpHost?: string;
-  smtpPort?: number;
-  smtpUser?: string;
-  smtpPass?: string;
-  smtpFromEmail?: string;
-  smtpFromName?: string;
+  smtpHost?: string | null;
+  smtpPort?: number | null;
+  smtpUser?: string | null;
+  smtpPass?: string | null;
+  smtpFromEmail?: string | null;
+  smtpFromName?: string | null;
 
   // Payout settings (org bank details for receiving funds)
-  bankName?: string;
-  bankAccountName?: string;
-  bankAccountNumber?: string;
-  swiftCode?: string;
-  bankAddress?: string;
+  bankName?: string | null;
+  bankAccountName?: string | null;
+  bankAccountNumber?: string | null;
+  swiftCode?: string | null;
+  bankAddress?: string | null;
 
   // Branding settings (for emails and public pages)
-  websiteUrl?: string;
-  contactEmail?: string;
-  contactPhone?: string;
-  footerText?: string;
+  websiteUrl?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  footerText?: string | null;
 }

@@ -19,7 +19,7 @@ import {
   MAX_SUBSCRIPTION_MONTHS,
 } from './pricing';
 
-export default {
+const worker = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -51,7 +51,7 @@ export default {
       if (path === '/expiry') return handleExpiry(request, env);
     }
 
-    // API endpoints — authorized via X-API-Key (from frontend or other workers)
+    // User-facing endpoints — verified via Firebase ID token (org admin or super admin)
     if (method === 'POST' && path === '/get-info') {
       return handleGetInfo(request, env);
     }
@@ -61,6 +61,7 @@ export default {
     if (method === 'POST' && path === '/change-plan') {
       return handleChangePlan(request, env);
     }
+    // Internal worker-to-worker endpoints — authorized via X-API-Key
     if (method === 'POST' && path === '/finalize') {
       return handleFinalize(request, env);
     }
@@ -71,6 +72,8 @@ export default {
     return errorResp('Not found', 404, env, request);
   },
 };
+
+export default worker;
 
 function verifyApiKey(request: Request, env: Env): boolean {
   const apiKey = request.headers.get('X-API-Key');
@@ -110,16 +113,22 @@ async function getActiveMemberCount(orgId: string, accessToken: string, projectI
   return activeMembers.length;
 }
 
+async function isOrgOrSuperAdmin(
+  uid: string,
+  org: Record<string, unknown>,
+  accessToken: string,
+  projectId: string
+): Promise<boolean> {
+  const adminIds = (org.adminIds as string[]) || [];
+  if (adminIds.includes(uid)) return true;
+  const userDoc = await firestoreGet('users', uid, accessToken, projectId);
+  return userDoc?.isAdmin === true;
+}
+
 // ─── GET INFO ──────────────────────────────────────────────────────────────────
 async function handleGetInfo(request: Request, env: Env): Promise<Response> {
   const cid = generateCorrelationId('si');
   try {
-    if (!verifyApiKey(request, env)) return errorResp('Unauthorized', 401, env, request);
-
-    const body = await request.json();
-    const { slug } = body as { slug: string };
-    if (!slug) return errorResp('Missing slug', 400, env, request);
-
     const authHeader = request.headers.get('Authorization');
     if (!authHeader?.startsWith('Bearer ')) return errorResp('Unauthorized', 401, env, request);
     const token = authHeader.slice(7);
@@ -127,13 +136,16 @@ async function handleGetInfo(request: Request, env: Env): Promise<Response> {
     const decoded = await verifyFirebaseToken(token, projectId);
     if (!decoded) return errorResp('Invalid token', 401, env, request);
 
+    const body = await request.json();
+    const { slug } = body as { slug: string };
+    if (!slug) return errorResp('Missing slug', 400, env, request);
+
     const accessToken = await getFirebaseAccessToken(env.FIREBASE_ADMIN_CLIENT_EMAIL, env.FIREBASE_ADMIN_PRIVATE_KEY);
     const org = await resolveOrgBySlugOrId(slug, accessToken, projectId);
     if (!org) return errorResp('Organization not found', 404, env, request);
 
-    const adminIds = (org.adminIds as string[]) || [];
     const uid = decoded.user_id || decoded.sub || '';
-    if (!adminIds.includes(uid)) {
+    if (!(await isOrgOrSuperAdmin(uid, org, accessToken, projectId))) {
       return errorResp('Forbidden', 403, env, request);
     }
 
@@ -165,7 +177,10 @@ async function handleGetInfo(request: Request, env: Env): Promise<Response> {
 async function handleCalculatePrice(request: Request, env: Env): Promise<Response> {
   const cid = generateCorrelationId('cp');
   try {
-    if (!verifyApiKey(request, env)) return errorResp('Unauthorized', 401, env, request);
+    const authHeader = request.headers.get('Authorization');
+    if (!authHeader?.startsWith('Bearer ')) return errorResp('Unauthorized', 401, env, request);
+    const decoded = await verifyFirebaseToken(authHeader.slice(7), getProjectId(env));
+    if (!decoded) return errorResp('Invalid token', 401, env, request);
 
     const body = await request.json();
     const { plan, months } = body as { plan: string; months: number };
@@ -189,14 +204,6 @@ async function handleCalculatePrice(request: Request, env: Env): Promise<Respons
 async function handleChangePlan(request: Request, env: Env): Promise<Response> {
   const cid = generateCorrelationId('sc');
   try {
-    if (!verifyApiKey(request, env)) return errorResp('Unauthorized', 401, env, request);
-
-    const body = await request.json();
-    const { slug, plan, months } = body as { slug: string; plan: string; months?: number };
-
-    if (!slug || !plan) return errorResp('Missing required fields', 400, env, request);
-    if (!SUBSCRIPTION_PLANS[plan]) return errorResp('Invalid plan', 400, env, request);
-
     const authHeader = request.headers.get('Authorization');
     if (!authHeader?.startsWith('Bearer ')) return errorResp('Unauthorized', 401, env, request);
     const token = authHeader.slice(7);
@@ -204,14 +211,19 @@ async function handleChangePlan(request: Request, env: Env): Promise<Response> {
     const decoded = await verifyFirebaseToken(token, projectId);
     if (!decoded) return errorResp('Invalid token', 401, env, request);
 
+    const body = await request.json();
+    const { slug, plan, months } = body as { slug: string; plan: string; months?: number };
+
+    if (!slug || !plan) return errorResp('Missing required fields', 400, env, request);
+    if (!SUBSCRIPTION_PLANS[plan]) return errorResp('Invalid plan', 400, env, request);
+
     const userId = decoded.user_id || decoded.sub || '';
     const accessToken = await getFirebaseAccessToken(env.FIREBASE_ADMIN_CLIENT_EMAIL, env.FIREBASE_ADMIN_PRIVATE_KEY);
 
     const org = await resolveOrgBySlugOrId(slug, accessToken, projectId);
     if (!org) return errorResp('Organization not found', 404, env, request);
 
-    const adminIds = (org.adminIds as string[]) || [];
-    if (!adminIds.includes(userId)) {
+    if (!(await isOrgOrSuperAdmin(userId, org, accessToken, projectId))) {
       return errorResp('Forbidden', 403, env, request);
     }
 

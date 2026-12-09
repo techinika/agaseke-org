@@ -15,6 +15,21 @@ import {
 } from 'firebase/firestore';
 import { getDb } from './client';
 
+/**
+ * Strips keys whose value is `undefined` so Firestore never throws
+ * "Function ... called with invalid data. Unsupported field value: undefined".
+ * Deliberate `null` values are preserved so optional fields can be cleared.
+ */
+function omitUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
 export async function getDocument<T>(path: string): Promise<T | null> {
   try {
     const db = getDb();
@@ -33,7 +48,8 @@ export async function setDocument<T extends DocumentData>(
 ): Promise<void> {
   try {
     const db = getDb();
-    await setDoc(doc(db, path), { ...data, updatedAt: serverTimestamp() }, { merge: true });
+    const clean = omitUndefined(data as Record<string, unknown>);
+    await setDoc(doc(db, path), { ...clean, updatedAt: serverTimestamp() }, { merge: true });
   } catch (error) {
     console.error(`Error setting document at ${path}:`, error);
     throw error;
@@ -43,7 +59,8 @@ export async function setDocument<T extends DocumentData>(
 export async function updateDocument(path: string, data: Partial<DocumentData>): Promise<void> {
   try {
     const db = getDb();
-    await updateDoc(doc(db, path), { ...data, updatedAt: serverTimestamp() });
+    const clean = omitUndefined(data as Record<string, unknown>);
+    await updateDoc(doc(db, path), { ...clean, updatedAt: serverTimestamp() });
   } catch (error) {
     console.error(`Error updating document at ${path}:`, error);
     throw error;
@@ -66,9 +83,10 @@ export async function addDocument<T extends DocumentData>(
 ): Promise<string> {
   try {
     const db = getDb();
+    const clean = omitUndefined(data as Record<string, unknown>);
     const ref = await addDoc(collection(db, path), {
-      ...data,
-      ...('createdAt' in data ? {} : { createdAt: serverTimestamp() }),
+      ...clean,
+      ...('createdAt' in clean ? {} : { createdAt: serverTimestamp() }),
     });
     return ref.id;
   } catch (error) {

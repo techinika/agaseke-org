@@ -106,6 +106,7 @@ export function useCreateRoom(orgId: string) {
       allowedTierIds: string[];
       createdBy?: string;
     }) => {
+      if (!orgId) throw new Error('Organization not loaded');
       return addDocument(roomsPath(orgId), {
         name: data.name,
         description: data.description,
@@ -130,6 +131,7 @@ export function useUpdateRoom(orgId: string) {
       roomId: string;
       data: Partial<Room>;
     }) => {
+      if (!orgId) throw new Error('Organization not loaded');
       return updateDocument(`${roomsPath(orgId)}/${roomId}`, data);
     },
     onSuccess: () => {
@@ -142,6 +144,7 @@ export function useDeleteRoom(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (roomId: string) => {
+      if (!orgId) throw new Error('Organization not loaded');
       return deleteDocument(`${roomsPath(orgId)}/${roomId}`);
     },
     onSuccess: () => {

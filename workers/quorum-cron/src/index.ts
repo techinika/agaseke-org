@@ -11,7 +11,7 @@ interface Env {
   API_KEY: string;
 }
 
-export default {
+const worker = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -73,6 +73,8 @@ export default {
     });
   },
 };
+
+export default worker;
 
 // ─── Reconcile ───────────────────────────────────────────────────────────────
 

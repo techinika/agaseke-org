@@ -40,10 +40,10 @@ export function toPrintableOrg(
     brandColor: org?.brandColor ?? null,
     category: org?.category,
     country: org?.country,
-    websiteUrl: org?.websiteUrl,
-    contactEmail: org?.contactEmail,
-    contactPhone: org?.contactPhone,
-    customFooter: org?.footerText,
+    websiteUrl: org?.websiteUrl ?? undefined,
+    contactEmail: org?.contactEmail ?? undefined,
+    contactPhone: org?.contactPhone ?? undefined,
+    customFooter: org?.footerText ?? undefined,
   };
 }
 
@@ -382,6 +382,12 @@ interface PrintPreviewDialogProps {
 }
 
 export function PrintPreviewDialog({ document: doc, onClose }: PrintPreviewDialogProps) {
+  const [displayDoc, setDisplayDoc] = React.useState<PrintableDocumentData | null>(doc);
+
+  if (doc && doc !== displayDoc) {
+    setDisplayDoc(doc);
+  }
+
   const handlePrint = () => {
     if (typeof window !== 'undefined') {
       window.print();
@@ -390,18 +396,27 @@ export function PrintPreviewDialog({ document: doc, onClose }: PrintPreviewDialo
 
   return (
     <>
-      <Dialog open={!!doc} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl print:hidden">
+      <Dialog
+        open={!!doc}
+        onOpenChange={(open) => !open && onClose()}
+        onExitComplete={() => {
+          if (!doc) setDisplayDoc(null);
+        }}
+      >
+        <DialogContent
+          overlayClassName="print:hidden"
+          className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl print:hidden"
+        >
           <DialogHeader>
-            <DialogTitle>{doc?.docType || 'Document Preview'}</DialogTitle>
+            <DialogTitle>{displayDoc?.docType || 'Document Preview'}</DialogTitle>
             <DialogDescription>
-              Branded with {doc?.org.name || 'organization'} details at the top and Quorum attribution at the bottom.
+              Branded with {displayDoc?.org.name || 'organization'} details at the top and Quorum attribution at the bottom.
             </DialogDescription>
           </DialogHeader>
 
-          {doc && (
+          {displayDoc && (
             <div className="overflow-hidden rounded-lg border border-border shadow-xs">
-              <PrintableDocumentSheet data={doc} />
+              <PrintableDocumentSheet data={displayDoc} />
             </div>
           )}
 

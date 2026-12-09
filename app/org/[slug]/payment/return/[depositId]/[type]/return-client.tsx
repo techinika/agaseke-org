@@ -50,7 +50,6 @@ export default function PaymentReturnClient({ slug, initialOrg }: PaymentReturnC
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-API-Key': WORKERS.payments.apiKey,
           },
           body: JSON.stringify({ depositId, type: paymentType }),
         });

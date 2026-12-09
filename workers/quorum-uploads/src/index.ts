@@ -18,7 +18,7 @@ const MIME_TO_EXT: Record<string, string> = {
 const ALLOWED_FOLDERS = new Set(['logos', 'covers', 'campaigns', 'chat', 'general']);
 const MAX_SIZE = 5 * 1024 * 1024; // 5MB
 
-export default {
+const worker = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const method = request.method;
@@ -54,6 +54,8 @@ export default {
     return jsonResp({ error: 'Not found' }, 404, env, request);
   },
 };
+
+export default worker;
 
 function getCorsOrigin(request?: Request, env?: Env): string {
   const raw = env?.ALLOWED_ORIGIN || 'https://quorum-org-app.vercel.app';

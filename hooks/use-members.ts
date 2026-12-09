@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryDocuments, addDocument, updateDocument } from '@/lib/firebase/firestore';
 import { COLLECTIONS, SUBCOLLECTIONS } from '@/lib/constants';
 import { OrgMember } from '@/types/membership';
-import { orderBy, where, QueryConstraint, arrayUnion } from 'firebase/firestore';
+import { orderBy, where, limit, QueryConstraint, arrayUnion } from 'firebase/firestore';
 
 function membersPath(orgId: string) {
   return `${COLLECTIONS.ORGANIZATIONS}/${orgId}/${SUBCOLLECTIONS.MEMBERS}`;
@@ -12,11 +12,11 @@ function orgPath(orgId: string) {
   return `${COLLECTIONS.ORGANIZATIONS}/${orgId}`;
 }
 
-export function useOrgMembers(orgId: string, statusFilter?: string) {
+export function useOrgMembers(orgId: string, statusFilter?: string, limitCount = 500) {
   return useQuery({
-    queryKey: ['org-members', orgId, statusFilter ?? 'all'],
+    queryKey: ['org-members', orgId, statusFilter ?? 'all', limitCount],
     queryFn: () => {
-      const constraints: QueryConstraint[] = [orderBy('joinedAt', 'desc')];
+      const constraints: QueryConstraint[] = [orderBy('joinedAt', 'desc'), limit(limitCount)];
       if (statusFilter) constraints.unshift(where('status', '==', statusFilter));
       return queryDocuments<OrgMember>(membersPath(orgId), ...constraints);
     },
@@ -31,7 +31,8 @@ export function useOrgMember(orgId: string, userId: string) {
       const members = await queryDocuments<OrgMember>(
         membersPath(orgId),
         where('userId', '==', userId),
-        orderBy('joinedAt', 'desc')
+        orderBy('joinedAt', 'desc'),
+        limit(1)
       );
       return members[0] ?? null;
     },

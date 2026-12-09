@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -34,12 +35,31 @@ export function ConfirmDialog({
   isPending = false,
   onConfirm,
 }: ConfirmDialogProps) {
+  const [snapshot, setSnapshot] = useState({
+    title,
+    description,
+    confirmLabel,
+    cancelLabel,
+    variant,
+  });
+
+  if (
+    open &&
+    (snapshot.title !== title ||
+      snapshot.description !== description ||
+      snapshot.confirmLabel !== confirmLabel ||
+      snapshot.cancelLabel !== cancelLabel ||
+      snapshot.variant !== variant)
+  ) {
+    setSnapshot({ title, description, confirmLabel, cancelLabel, variant });
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={!isPending}>
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogTitle>{snapshot.title}</DialogTitle>
+          <DialogDescription>{snapshot.description}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button
@@ -48,16 +68,16 @@ export function ConfirmDialog({
             onClick={() => onOpenChange(false)}
             disabled={isPending}
           >
-            {cancelLabel}
+            {snapshot.cancelLabel}
           </Button>
           <Button
             type="button"
-            variant={variant}
+            variant={snapshot.variant}
             onClick={onConfirm}
             disabled={isPending}
           >
             {isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
-            {confirmLabel}
+            {snapshot.confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

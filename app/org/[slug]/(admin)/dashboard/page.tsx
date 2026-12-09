@@ -24,6 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatCard } from '@/components/shared/stat-card';
 import { PageHeader } from '@/components/shared/page-header';
 import { EmptyState } from '@/components/shared/empty-state';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
 import {
   PrintPreviewDialog,
   toPrintableOrg,
@@ -48,13 +49,15 @@ export default function OrgDashboardPage() {
   const slug = params.slug as string;
   const [printDoc, setPrintDoc] = useState<PrintableDocumentData | null>(null);
 
-  const { data: org, isLoading: orgLoading } = useOrganizationBySlug(slug);
+  const { data: org, isLoading: orgLoading, isError: orgError, refetch: refetchOrg } = useOrganizationBySlug(slug);
   const orgId = org?.id ?? '';
 
-  const { data: members, isLoading: membersLoading } = useOrgMembers(orgId, 'active');
-  const { data: donations } = useDonations(orgId);
-  const { data: campaigns, isLoading: campaignsLoading } = useCampaigns(orgId);
-  const { data: transactions, isLoading: txnLoading } = useTransactions(orgId);
+  const { data: members, isLoading: membersLoading, isError: membersError, refetch: refetchMembers } = useOrgMembers(orgId, 'active');
+  const { data: donations, isError: donationsError, refetch: refetchDonations } = useDonations(orgId);
+  const { data: campaigns, isLoading: campaignsLoading, isError: campaignsError, refetch: refetchCampaigns } = useCampaigns(orgId);
+  const { data: transactions, isLoading: txnLoading, isError: txnError, refetch: refetchTxns } = useTransactions(orgId);
+
+  const hasError = orgError || membersError || donationsError || campaignsError || txnError;
 
   // Compute campaign totals locally from already-loaded donations to avoid a duplicate Firestore query
   const campaignTotals = useMemo(() => {
@@ -233,6 +236,18 @@ export default function OrgDashboardPage() {
           </div>
         }
       />
+
+      {hasError && (
+        <QueryErrorBanner
+          onRetry={() => {
+            refetchOrg();
+            refetchMembers();
+            refetchDonations();
+            refetchCampaigns();
+            refetchTxns();
+          }}
+        />
+      )}
 
       {kpisLoading ? (
         <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
