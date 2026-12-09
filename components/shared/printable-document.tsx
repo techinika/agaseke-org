@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { QuorumLogo } from '@/components/shared/quorum-logo';
+import { sanitizeHttpUrl } from '@/lib/sanitize-html';
 import { cn } from '@/lib/utils';
 import type { Organization } from '@/types/organization';
 
@@ -87,9 +88,11 @@ export interface PrintableDocumentData {
 
 export function PrintableDocumentSheet({ data }: { data: PrintableDocumentData }) {
   const accent = data.org.brandColor || '#FF0000';
+  const safeLogoUrl = sanitizeHttpUrl(data.org.logoURL);
+  const safeWebsiteUrl = sanitizeHttpUrl(data.org.websiteUrl);
   const orgSubline = [data.org.category, data.org.country].filter(Boolean).join(' · ');
   const contactLine = [
-    data.org.websiteUrl,
+    safeWebsiteUrl,
     data.org.contactEmail,
     data.org.contactPhone,
   ]
@@ -104,9 +107,9 @@ export function PrintableDocumentSheet({ data }: { data: PrintableDocumentData }
         style={{ borderColor: accent }}
       >
         <div className="flex items-start gap-3.5 min-w-0">
-          {data.org.logoURL ? (
+          {safeLogoUrl ? (
             <img
-              src={data.org.logoURL}
+              src={safeLogoUrl}
               alt={data.org.name}
               referrerPolicy="no-referrer"
               className="size-12 shrink-0 rounded-lg border border-neutral-200 bg-white object-cover"

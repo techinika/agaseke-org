@@ -37,10 +37,35 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    function isPendingInviteEmailMatch(email) {
+      return isAuthenticated()
+        && request.auth.token.email != null
+        && email is string
+        && email.lower() == request.auth.token.email.lower();
+    }
+
+    function isInvitedPendingAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() in resource.data.get('pendingAdminEmails', []);
+    }
+
     match /organizations/{orgId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated();
-      allow update: if isOrgAdmin(orgId) || isSuperAdmin();
+      allow update: if isOrgAdmin(orgId)
+        || isSuperAdmin()
+        || (isInvitedPendingAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['adminIds', 'pendingAdminEmails', 'updatedAt'])
+          && request.resource.data.adminIds.hasAll(resource.data.adminIds)
+          && (
+            request.resource.data.adminIds.size() == resource.data.adminIds.size()
+            || (
+              request.resource.data.adminIds.size() == resource.data.adminIds.size() + 1
+              && request.auth.uid in request.resource.data.adminIds
+            )
+          )
+          && resource.data.get('pendingAdminEmails', []).hasAll(request.resource.data.get('pendingAdminEmails', [])));
       allow delete: if false;
 
       match /tiers/{tierId} {
@@ -88,8 +113,24 @@ service cloud.firestore {
       }
 
       match /admins/{adminId} {
-        allow read: if isOrgAdmin(orgId) || isSuperAdmin();
-        allow create, update, delete: if isOrgAdmin(orgId) || isSuperAdmin();
+        allow read: if isOrgAdmin(orgId)
+          || isSuperAdmin()
+          || (isPendingInviteEmailMatch(resource.data.email)
+            && resource.data.uid is string
+            && resource.data.uid.matches('pending_.*'));
+        allow create: if isOrgAdmin(orgId) || isSuperAdmin();
+        allow update: if isOrgAdmin(orgId)
+          || isSuperAdmin()
+          || (isPendingInviteEmailMatch(resource.data.email)
+            && resource.data.uid is string
+            && resource.data.uid.matches('pending_.*')
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'updatedAt']));
+        allow delete: if isOrgAdmin(orgId)
+          || isSuperAdmin()
+          || (isPendingInviteEmailMatch(resource.data.email)
+            && resource.data.uid is string
+            && resource.data.uid.matches('pending_.*'));
       }
     }
 
@@ -148,14 +189,14 @@ service cloud.firestore {
       allow read: if isAuthenticated()
         && (isSuperAdmin()
           || isOrgAdmin(resource.data.orgId)
-          || request.auth.token.email == resource.data.email);
+          || isPendingInviteEmailMatch(resource.data.email));
       allow create: if isAuthenticated()
         && (isSuperAdmin()
           || isOrgAdmin(request.resource.data.orgId));
       allow update, delete: if isAuthenticated()
         && (isSuperAdmin()
           || isOrgAdmin(resource.data.orgId)
-          || request.auth.token.email == resource.data.email);
+          || isPendingInviteEmailMatch(resource.data.email));
     }
   }
 }

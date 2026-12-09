@@ -21,6 +21,7 @@ import { useTiers } from '@/hooks/use-tiers';
 import { CreateRoomDialog } from '@/components/rooms/create-room-dialog';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Room } from '@/types/room';
+import { sanitizeHttpUrl } from '@/lib/sanitize-html';
 import { toast } from 'sonner';
 import Link from 'next/link';
 
@@ -99,14 +100,24 @@ export default function SettingsPage() {
       toast.error('Please enter a valid 6-digit hex color (e.g. #FF0000)');
       return;
     }
+    const safeLogo = logoURL.trim() ? sanitizeHttpUrl(logoURL) : null;
+    if (logoURL.trim() && !safeLogo) {
+      toast.error('Logo URL must start with http:// or https://');
+      return;
+    }
+    const safeCover = coverURL.trim() ? sanitizeHttpUrl(coverURL) : null;
+    if (coverURL.trim() && !safeCover) {
+      toast.error('Cover image URL must start with http:// or https://');
+      return;
+    }
     try {
       await updateOrg.mutateAsync({
         name,
         description,
         category,
         country,
-        logoURL: logoURL || null,
-        coverURL: coverURL || null,
+        logoURL: safeLogo,
+        coverURL: safeCover,
         brandColor: normalizedColor,
       });
       toast.success('Settings saved');
@@ -151,10 +162,21 @@ export default function SettingsPage() {
 
   async function handleSaveBranding() {
     if (!org) return;
+    const trimmedWebsite = websiteUrl.trim();
+    const safeWebsite = trimmedWebsite ? sanitizeHttpUrl(trimmedWebsite) : null;
+    if (trimmedWebsite && !safeWebsite) {
+      toast.error('Website URL must start with http:// or https://');
+      return;
+    }
+    const trimmedContactEmail = contactEmail.trim();
+    if (trimmedContactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedContactEmail)) {
+      toast.error('Please enter a valid contact email address');
+      return;
+    }
     try {
       await updateOrg.mutateAsync({
-        websiteUrl: websiteUrl.trim() || null,
-        contactEmail: contactEmail.trim() || null,
+        websiteUrl: safeWebsite,
+        contactEmail: trimmedContactEmail || null,
         contactPhone: contactPhone.trim() || null,
         footerText: footerText.trim() || null,
       });
@@ -413,9 +435,9 @@ export default function SettingsPage() {
                 <p className="text-xs text-muted-foreground">
                   Used as your public emblem and browser favicon. Leave empty to display only your organization name.
                 </p>
-                {logoURL && (
+                {sanitizeHttpUrl(logoURL) && (
                   <div className="mt-2 flex items-center gap-3">
-                    <img src={logoURL} alt="Logo preview" referrerPolicy="no-referrer" className="size-10 rounded-md object-cover border" />
+                    <img src={sanitizeHttpUrl(logoURL)!} alt="Logo preview" referrerPolicy="no-referrer" className="size-10 rounded-md object-cover border" />
                     <span className="text-xs text-muted-foreground">Preview</span>
                   </div>
                 )}
@@ -449,9 +471,9 @@ export default function SettingsPage() {
                 <p className="text-xs text-muted-foreground">
                   Wide editorial banner shown at the top of your public page.
                 </p>
-                {coverURL && (
+                {sanitizeHttpUrl(coverURL) && (
                   <div className="mt-2 overflow-hidden rounded-lg border">
-                    <img src={coverURL} alt="Cover preview" referrerPolicy="no-referrer" className="h-24 w-full object-cover" />
+                    <img src={sanitizeHttpUrl(coverURL)!} alt="Cover preview" referrerPolicy="no-referrer" className="h-24 w-full object-cover" />
                   </div>
                 )}
               </div>

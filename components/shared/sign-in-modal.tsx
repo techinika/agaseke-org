@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, Loader2, LogIn } from 'lucide-react';
@@ -19,6 +19,20 @@ interface SignInModalProps {
   redirectPath?: string;
 }
 
+function subscribeViewport(callback: () => void) {
+  const mq = window.matchMedia('(min-width: 640px)');
+  mq.addEventListener('change', callback);
+  return () => mq.removeEventListener('change', callback);
+}
+
+function getIsDesktopSnapshot() {
+  return window.matchMedia('(min-width: 640px)').matches;
+}
+
+function getServerSnapshot() {
+  return true;
+}
+
 export function SignInModal({ open, onOpenChange, redirectPath }: SignInModalProps) {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -26,11 +40,17 @@ export function SignInModal({ open, onOpenChange, redirectPath }: SignInModalPro
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const isDesktop = useSyncExternalStore(subscribeViewport, getIsDesktopSnapshot, getServerSnapshot);
 
   function getRedirectPath(): string {
     if (redirectPath && !redirectPath.startsWith('/auth/')) return redirectPath;
     return '/org';
   }
+
+  const signUpHref =
+    redirectPath && !redirectPath.startsWith('/auth/')
+      ? `/auth/signup?redirect=${encodeURIComponent(redirectPath)}`
+      : '/auth/signup';
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -144,7 +164,7 @@ export function SignInModal({ open, onOpenChange, redirectPath }: SignInModalPro
       <p className="text-center text-sm text-muted-foreground">
         Don&apos;t have an account?{' '}
         <Link
-          href="/auth/signup"
+          href={signUpHref}
           className="font-medium text-primary hover:underline"
           onClick={() => onOpenChange(false)}
         >
@@ -154,10 +174,10 @@ export function SignInModal({ open, onOpenChange, redirectPath }: SignInModalPro
     </div>
   );
 
-  return (
-    <>
+  if (isDesktop) {
+    return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="hidden sm:block sm:max-w-sm" showCloseButton overlayClassName="hidden sm:block">
+        <DialogContent className="sm:max-w-sm" showCloseButton>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 font-display text-xl">
               <LogIn className="size-4 text-primary" />
@@ -172,23 +192,25 @@ export function SignInModal({ open, onOpenChange, redirectPath }: SignInModalPro
           </div>
         </DialogContent>
       </Dialog>
+    );
+  }
 
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="bottom" className="block sm:hidden rounded-t-2xl px-6 pb-8 pt-6" showCloseButton overlayClassName="block sm:hidden">
-          <SheetHeader className="px-0 pb-2">
-            <SheetTitle className="flex items-center gap-2 font-display text-xl">
-              <LogIn className="size-4 text-primary" />
-              Sign in
-            </SheetTitle>
-            <SheetDescription>
-              Sign in to your account to join, donate, or access member features.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="px-0 pt-2">
-            {formContent}
-          </div>
-        </SheetContent>
-      </Sheet>
-    </>
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom" className="rounded-t-2xl px-6 pb-8 pt-6" showCloseButton>
+        <SheetHeader className="px-0 pb-2">
+          <SheetTitle className="flex items-center gap-2 font-display text-xl">
+            <LogIn className="size-4 text-primary" />
+            Sign in
+          </SheetTitle>
+          <SheetDescription>
+            Sign in to your account to join, donate, or access member features.
+          </SheetDescription>
+        </SheetHeader>
+        <div className="px-0 pt-2">
+          {formContent}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RichTextEditor } from '@/components/shared/rich-text-editor';
-import { PlatformFeePayer } from '@/lib/constants';
+import { PlatformFeePayer, SubscriptionPlan } from '@/lib/constants';
+import { calculateFee, getPlatformFeeRate } from '@/lib/fees';
 
 const campaignSchema = z.object({
   title: z.string().min(3, 'Title must be at least 3 characters'),
@@ -37,9 +38,10 @@ interface CampaignFormFieldsProps {
   onCancel: () => void;
   submitLabel: string;
   submittingLabel: string;
+  plan?: SubscriptionPlan;
 }
 
-export function CampaignFormFields({ defaultValues, onSubmit, onCancel, submitLabel, submittingLabel }: CampaignFormFieldsProps) {
+export function CampaignFormFields({ defaultValues, onSubmit, onCancel, submitLabel, submittingLabel, plan = 'starter' }: CampaignFormFieldsProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
@@ -61,8 +63,12 @@ export function CampaignFormFields({ defaultValues, onSubmit, onCancel, submitLa
     },
   });
 
-  const goalAmount = watch('goalAmount');
+  const goalAmount = Number(watch('goalAmount')) || 0;
   const descriptionValue = watch('description');
+  const feeRate = getPlatformFeeRate(plan);
+  const feePercent = Math.round(feeRate * 100);
+  const orgPaysFees = goalAmount > 0 ? calculateFee(goalAmount, 'org', plan) : null;
+  const donorPaysFees = goalAmount > 0 ? calculateFee(goalAmount, 'donor', plan) : null;
 
   async function onFormSubmit(data: CampaignFormData) {
     setIsSubmitting(true);
@@ -109,7 +115,7 @@ export function CampaignFormFields({ defaultValues, onSubmit, onCancel, submitLa
       <div className="space-y-2">
         <Label>Platform fee payer</Label>
         <p className="text-xs text-muted-foreground">
-          Quorum charges a 10% platform fee. Choose who pays it.
+          Quorum charges a {feePercent}% platform fee on your current plan. Choose who pays it.
         </p>
         <div className="flex flex-col sm:flex-row gap-4">
           <label className="flex items-center gap-2 rounded-lg border p-3 flex-1 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/5">
@@ -122,8 +128,8 @@ export function CampaignFormFields({ defaultValues, onSubmit, onCancel, submitLa
             <div>
               <span className="text-sm font-medium">Organization pays</span>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {goalAmount > 0
-                  ? `You receive ${(goalAmount * 0.9).toLocaleString()} USD, platform deducts ${(goalAmount * 0.1).toLocaleString()} USD`
+                {orgPaysFees
+                  ? `You receive ${orgPaysFees.orgReceives.toLocaleString()} USD, platform deducts ${orgPaysFees.platformFee.toLocaleString()} USD`
                   : 'Fee deducted from donations'}
               </p>
             </div>
@@ -138,9 +144,9 @@ export function CampaignFormFields({ defaultValues, onSubmit, onCancel, submitLa
             <div>
               <span className="text-sm font-medium">Donor pays</span>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {goalAmount > 0
-                  ? `Donor pays ${Math.ceil(goalAmount / 0.9).toLocaleString()} USD, you receive ${goalAmount.toLocaleString()} USD`
-                  : '10% added at checkout'}
+                {donorPaysFees
+                  ? `Donor pays ${donorPaysFees.totalToPay.toLocaleString()} USD, you receive ${donorPaysFees.orgReceives.toLocaleString()} USD`
+                  : `${feePercent}% added at checkout`}
               </p>
             </div>
           </label>

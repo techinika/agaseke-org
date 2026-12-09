@@ -28,7 +28,7 @@ export default function EditCampaignPage() {
           title: data.title,
           description: data.description,
           goalAmount: data.goalAmount,
-          endDate: data.endDate ? Timestamp.fromDate(new Date(data.endDate)) : null,
+          endDate: data.endDate ? Timestamp.fromDate(new Date(`${data.endDate}T12:00:00Z`)) : null,
           platformFeePayer: data.platformFeePayer,
           withdrawalTrigger: data.withdrawalTrigger,
         },
@@ -107,6 +107,7 @@ export default function EditCampaignPage() {
 
       <div className="max-w-2xl">
         <CampaignFormFields
+          plan={org?.subscriptionPlan ?? 'starter'}
           defaultValues={{
             title: campaign.title,
             description: campaign.description,

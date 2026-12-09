@@ -26,7 +26,7 @@ export default function NewCampaignPage() {
         raisedAmount: 0,
         coverURL: null,
         startDate: Timestamp.now(),
-        endDate: data.endDate ? Timestamp.fromDate(new Date(data.endDate)) : null,
+        endDate: data.endDate ? Timestamp.fromDate(new Date(`${data.endDate}T12:00:00Z`)) : null,
         isActive: true,
         createdAt: Timestamp.now(),
         platformFeePayer: data.platformFeePayer,
@@ -55,6 +55,7 @@ export default function NewCampaignPage() {
 
       <div className="max-w-2xl">
         <CampaignFormFields
+          plan={org?.subscriptionPlan ?? 'starter'}
           onSubmit={handleCreate}
           onCancel={() => router.push(`/org/${slug}/campaigns`)}
           submitLabel="Create campaign"

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,9 +14,10 @@ import { useCreateDonation } from '@/hooks/use-donations';
 import { useCreateTransaction } from '@/hooks/use-transactions';
 import { useCampaigns } from '@/hooks/use-campaigns';
 import { useOrganization } from '@/hooks/use-organization';
+import { updateDocument } from '@/lib/firebase/firestore';
 import { calculateFee } from '@/lib/fees';
-import { CURRENCY, type SubscriptionPlan } from '@/lib/constants';
-import { Timestamp } from 'firebase/firestore';
+import { COLLECTIONS, CURRENCY, SUBCOLLECTIONS, type SubscriptionPlan } from '@/lib/constants';
+import { Timestamp, increment } from 'firebase/firestore';
 import { toast } from 'sonner';
 
 interface ManualDonationFormProps {
@@ -34,6 +36,7 @@ export function ManualDonationForm({ orgId }: ManualDonationFormProps) {
   const [campaignId, setCampaignId] = useState('none');
   const [notes, setNotes] = useState('');
 
+  const queryClient = useQueryClient();
   const createDonation = useCreateDonation(orgId);
   const createTransaction = useCreateTransaction(orgId);
   const { data: campaigns } = useCampaigns(orgId);
@@ -42,6 +45,7 @@ export function ManualDonationForm({ orgId }: ManualDonationFormProps) {
   const plan: SubscriptionPlan = org?.subscriptionPlan || 'starter';
   const amountNum = parseFloat(amount) || 0;
   const fees = amountNum > 0 ? calculateFee(amountNum, 'org', plan) : null;
+  const selectedCampaign = campaignId !== 'none' ? campaigns?.find((c) => c.id === campaignId) : undefined;
 
   function resetForm() {
     setDonorName('');
@@ -60,6 +64,7 @@ export function ManualDonationForm({ orgId }: ManualDonationFormProps) {
 
     const depositId = generateId();
     const now = Timestamp.now();
+    const netAmount = fees?.orgReceives ?? amountNum;
 
     try {
       await createDonation.mutateAsync({
@@ -69,8 +74,10 @@ export function ManualDonationForm({ orgId }: ManualDonationFormProps) {
         donorEmail: donorEmail.trim() || null,
         amount: amountNum,
         platformFee: fees?.platformFee ?? 0,
-        orgReceives: fees?.orgReceives ?? amountNum,
-        campaignId: campaignId === 'none' ? null : campaignId,
+        orgReceives: netAmount,
+        campaignId: selectedCampaign?.id ?? null,
+        campaignName: selectedCampaign?.title ?? null,
+        message: notes.trim() || null,
         frequency: 'one_time',
         status: 'active',
         nextBillingDate: null,
@@ -83,7 +90,7 @@ export function ManualDonationForm({ orgId }: ManualDonationFormProps) {
         userId: null,
         amount: amountNum,
         platformFee: fees?.platformFee ?? 0,
-        orgReceives: fees?.orgReceives ?? amountNum,
+        orgReceives: netAmount,
         currency: CURRENCY,
         type: 'donation',
         referenceId: depositId,
@@ -94,7 +101,16 @@ export function ManualDonationForm({ orgId }: ManualDonationFormProps) {
         processedAt: now.toDate().toISOString(),
       });
 
-      toast.success(`Donation of ${CURRENCY} ${amountNum} registered from ${donorName}`);
+      if (selectedCampaign) {
+        await updateDocument(
+          `${COLLECTIONS.ORGANIZATIONS}/${orgId}/${SUBCOLLECTIONS.CAMPAIGNS}/${selectedCampaign.id}`,
+          { raisedAmount: increment(netAmount) }
+        );
+        queryClient.invalidateQueries({ queryKey: ['campaigns', orgId] });
+        queryClient.invalidateQueries({ queryKey: ['campaign', orgId, selectedCampaign.id] });
+      }
+
+      toast.success(`Donation of ${CURRENCY} ${amountNum} registered from ${donorName.trim()}`);
       setOpen(false);
     } catch {
       toast.error('Failed to register donation');

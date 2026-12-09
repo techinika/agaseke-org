@@ -23,6 +23,7 @@ import { useActiveTiers } from '@/hooks/use-tiers';
 import { format } from 'date-fns';
 import { BrandColorWrapper } from '@/components/shared/brand-color-wrapper';
 import { OrgNotFound } from '@/components/shared/org-not-found';
+import { sanitizeHttpUrl } from '@/lib/sanitize-html';
 import type { OrgServerData } from '@/lib/firebase/server';
 import type { Organization } from '@/types/organization';
 
@@ -58,6 +59,9 @@ export default function OrgProfileClient({ slug, initialOrg }: OrgProfileClientP
     return <OrgNotFound />;
   }
 
+  const safeCoverUrl = sanitizeHttpUrl(org.coverURL);
+  const safeLogoUrl = sanitizeHttpUrl(org.logoURL);
+
   return (
     <BrandColorWrapper org={org}>
       <div className="flex min-h-screen flex-col bg-background">
@@ -66,9 +70,9 @@ export default function OrgProfileClient({ slug, initialOrg }: OrgProfileClientP
         <div className="flex-1">
           {/* Editorial White-Labeled Org Header */}
           <div className="relative overflow-hidden border-b border-border/80 bg-primary">
-            {org.coverURL && (
+            {safeCoverUrl && (
               <img
-                src={org.coverURL}
+                src={safeCoverUrl}
                 alt=""
                 referrerPolicy="no-referrer"
                 className="absolute inset-0 size-full object-cover"
@@ -76,17 +80,17 @@ export default function OrgProfileClient({ slug, initialOrg }: OrgProfileClientP
             )}
             <div
               className={
-                org.coverURL
+                safeCoverUrl
                   ? 'absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-black/25'
                   : 'absolute inset-0 bg-black/25'
               }
             />
             <div className="relative mx-auto max-w-6xl px-4 pb-10 pt-24 sm:px-6 sm:pt-32 lg:px-8">
               <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
-                {org.logoURL && (
+                {safeLogoUrl && (
                   <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/20 bg-white shadow-sm sm:size-24">
                     <img
-                      src={org.logoURL}
+                      src={safeLogoUrl}
                       alt={org.name}
                       referrerPolicy="no-referrer"
                       className="size-full object-cover"

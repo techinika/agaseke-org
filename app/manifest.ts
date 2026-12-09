@@ -2,6 +2,8 @@ import type { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: '/',
+    scope: '/',
     name: 'Quorum.',
     short_name: 'Quorum',
     description:
@@ -43,10 +45,10 @@ export default function manifest(): MetadataRoute.Manifest {
         url: '/org',
       },
       {
-        name: 'Join',
-        short_name: 'Join',
-        description: 'Join an organization',
-        url: '/join',
+        name: 'New Organization',
+        short_name: 'New Org',
+        description: 'Create a new organization portal',
+        url: '/org/create',
       },
     ],
     screenshots: [],

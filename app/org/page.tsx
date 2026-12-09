@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -32,6 +32,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
+import { QueryErrorBanner } from "@/components/shared/query-error-banner";
 import { useAuthStore } from "@/store/auth-store";
 import { useUserOrganizations } from "@/hooks/use-user-organizations";
 import {
@@ -51,13 +52,24 @@ import { toast } from "sonner";
 export default function MyOrganizationsPage() {
   const router = useRouter();
   const { user, profile, isLoading: authLoading } = useAuthStore();
-  const { data: organizations, isLoading: orgsLoading } = useUserOrganizations(
-    user?.uid,
-  );
-  const { data: invitations, isLoading: invitationsLoading } =
-    usePendingInvitations(user?.email ?? undefined);
+  const {
+    data: organizations,
+    isLoading: orgsLoading,
+    isError: orgsError,
+    refetch: refetchOrgs,
+  } = useUserOrganizations(user?.uid);
+  const {
+    data: invitations,
+    isLoading: invitationsLoading,
+    isError: invitationsError,
+    refetch: refetchInvitations,
+  } = usePendingInvitations(user?.email?.toLowerCase() ?? undefined);
   const acceptInvitation = useAcceptInvitation();
   const rejectInvitation = useRejectInvitation();
+  const [actingInvitation, setActingInvitation] = useState<{
+    id: string;
+    action: "accept" | "reject";
+  } | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -66,21 +78,28 @@ export default function MyOrganizationsPage() {
   }, [authLoading, user, router]);
 
   const handleAccept = async (invitation: NonNullable<typeof invitations>[number]) => {
-    if (!user) return;
+    if (!user || actingInvitation) return;
+    setActingInvitation({ id: invitation.id, action: "accept" });
     try {
       await acceptInvitation.mutateAsync({ invitation, userUid: user.uid });
       toast.success(`You are now an admin of ${invitation.orgName}`);
     } catch {
       toast.error("Failed to accept invitation");
+    } finally {
+      setActingInvitation(null);
     }
   };
 
   const handleReject = async (invitation: NonNullable<typeof invitations>[number]) => {
+    if (actingInvitation) return;
+    setActingInvitation({ id: invitation.id, action: "reject" });
     try {
       await rejectInvitation.mutateAsync(invitation);
       toast.success("Invitation rejected");
     } catch {
       toast.error("Failed to reject invitation");
+    } finally {
+      setActingInvitation(null);
     }
   };
 
@@ -136,6 +155,15 @@ export default function MyOrganizationsPage() {
           }
         />
 
+        {invitationsError && (
+          <div className="mt-6">
+            <QueryErrorBanner
+              message="Unable to load pending invitations."
+              onRetry={() => refetchInvitations()}
+            />
+          </div>
+        )}
+
         {invitationsLoading ? (
           <div className="mt-8 space-y-4">
             <Skeleton className="h-6 w-48" />
@@ -150,6 +178,9 @@ export default function MyOrganizationsPage() {
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {invitations.map((inv) => {
                 const roleMeta = ADMIN_ROLES.find((r) => r.value === inv.role);
+                const isCardBusy = actingInvitation?.id === inv.id;
+                const isAccepting = isCardBusy && actingInvitation?.action === "accept";
+                const isRejecting = isCardBusy && actingInvitation?.action === "reject";
                 return (
                   <Card key={inv.id}>
                     <CardHeader className="pb-3">
@@ -172,9 +203,13 @@ export default function MyOrganizationsPage() {
                         size="sm"
                         className="flex-1"
                         onClick={() => handleAccept(inv)}
-                        disabled={acceptInvitation.isPending}
+                        disabled={!!actingInvitation}
                       >
-                        <Check className="size-3.5" />
+                        {isAccepting ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <Check className="size-3.5" />
+                        )}
                         Accept
                       </Button>
                       <Button
@@ -182,9 +217,13 @@ export default function MyOrganizationsPage() {
                         size="sm"
                         className="flex-1"
                         onClick={() => handleReject(inv)}
-                        disabled={rejectInvitation.isPending}
+                        disabled={!!actingInvitation}
                       >
-                        <X className="size-3.5" />
+                        {isRejecting ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <X className="size-3.5" />
+                        )}
                         Reject
                       </Button>
                     </CardFooter>
@@ -194,6 +233,15 @@ export default function MyOrganizationsPage() {
             </div>
           </section>
         ) : null}
+
+        {orgsError && (
+          <div className="mt-6">
+            <QueryErrorBanner
+              message="Unable to load your organizations."
+              onRetry={() => refetchOrgs()}
+            />
+          </div>
+        )}
 
         <div
           className="mt-8 grid gap-5"

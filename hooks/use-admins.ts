@@ -5,7 +5,7 @@ import { COLLECTIONS } from '@/lib/constants';
 import { AdminRole, OrgAdmin } from '@/types/admin';
 import { Organization } from '@/types/organization';
 import { useAuthStore } from '@/store/auth-store';
-import { orderBy, arrayUnion, arrayRemove, serverTimestamp } from 'firebase/firestore';
+import { orderBy, where, arrayUnion, arrayRemove, serverTimestamp } from 'firebase/firestore';
 
 const ADMINS = 'admins';
 
@@ -55,13 +55,15 @@ export function useAddOrgAdmin(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (data: Omit<OrgAdmin, 'id'> & { orgName?: string; orgSlug?: string }) => {
-      await addDocument(adminsPath(orgId), data);
-      await updateDocument(orgPath(orgId), { adminIds: arrayUnion(data.uid) });
+      const normalizedEmail = data.email.trim().toLowerCase();
+      await addDocument(adminsPath(orgId), { ...data, email: normalizedEmail });
 
-      // Create invitation doc for pending admins (user doesn't have an account yet)
       if (data.uid.startsWith('pending_')) {
+        await updateDocument(orgPath(orgId), {
+          pendingAdminEmails: arrayUnion(normalizedEmail),
+        });
         await addDocument(COLLECTIONS.INVITATIONS, {
-          email: data.email,
+          email: normalizedEmail,
           orgId,
           orgName: data.orgName || '',
           orgSlug: data.orgSlug || '',
@@ -70,11 +72,14 @@ export function useAddOrgAdmin(orgId: string) {
           invitedBy: data.addedBy,
           createdAt: serverTimestamp(),
         });
+      } else {
+        await updateDocument(orgPath(orgId), { adminIds: arrayUnion(data.uid) });
       }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['orgAdmins', orgId] });
       queryClient.invalidateQueries({ queryKey: ['organization', orgId] });
+      queryClient.invalidateQueries({ queryKey: ['organizations'] });
       queryClient.invalidateQueries({ queryKey: ['invitations'] });
     },
   });
@@ -96,24 +101,29 @@ export function useRemoveOrgAdmin(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ adminId, uid, email }: { adminId: string; uid: string; email?: string }) => {
+      const normalizedEmail = email?.trim().toLowerCase();
       await deleteDocument(`${adminsPath(orgId)}/${adminId}`);
-      await updateDocument(orgPath(orgId), { adminIds: arrayRemove(uid) });
+      await updateDocument(orgPath(orgId), {
+        adminIds: arrayRemove(uid),
+        ...(normalizedEmail ? { pendingAdminEmails: arrayRemove(normalizedEmail) } : {}),
+      });
 
-      // Also delete pending invitation if it exists
-      if (uid.startsWith('pending_') && email) {
-        const invitations = await queryDocuments<{ id: string; email: string }>(
+      // Also delete pending invitation scoped strictly to this organization
+      if (uid.startsWith('pending_') && normalizedEmail) {
+        const invitations = await queryDocuments<{ id: string }>(
           COLLECTIONS.INVITATIONS,
-          orderBy('createdAt', 'desc')
+          where('orgId', '==', orgId),
+          where('email', '==', normalizedEmail)
         );
-        const invitation = invitations.find((i) => i.email === email);
-        if (invitation) {
-          await deleteDocument(`${COLLECTIONS.INVITATIONS}/${invitation.id}`);
-        }
+        await Promise.all(
+          invitations.map((inv) => deleteDocument(`${COLLECTIONS.INVITATIONS}/${inv.id}`))
+        );
       }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['orgAdmins', orgId] });
       queryClient.invalidateQueries({ queryKey: ['organization', orgId] });
+      queryClient.invalidateQueries({ queryKey: ['organizations'] });
       queryClient.invalidateQueries({ queryKey: ['invitations'] });
     },
   });
