@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/shared/page-header';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
 import { RoomList } from '@/components/rooms/room-list';
 import { ChatView } from '@/components/rooms/chat-view';
 import { CreateRoomDialog } from '@/components/rooms/create-room-dialog';
@@ -18,19 +19,20 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 
 export default function RoomsPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { user } = useAuthStore();
+  const { user, profile } = useAuthStore();
   const { data: org } = useOrganizationBySlug(slug);
   const orgId = org?.id ?? '';
 
-  const { data: rooms, isLoading: roomsLoading } = useRooms(orgId);
-  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+  const { data: rooms, isLoading: roomsLoading, isError: roomsError, refetch: refetchRooms } = useRooms(orgId);
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const activeRoom = rooms?.find((r) => r.id === selectedRoomId) ?? null;
 
-  const { messages, isLoading: messagesLoading } = useRoomMessages(
+  const { messages, isLoading: messagesLoading, error: messagesError } = useRoomMessages(
     orgId,
-    selectedRoom?.id ?? null
+    activeRoom?.id ?? null
   );
 
-  const sendMessage = useSendMessage(orgId, selectedRoom?.id ?? '');
+  const sendMessage = useSendMessage(orgId, activeRoom?.id ?? '');
   const createRoom = useCreateRoom(orgId);
   const updateRoom = useUpdateRoom(orgId);
   const deleteRoom = useDeleteRoom(orgId);
@@ -41,10 +43,10 @@ export default function RoomsPage() {
   const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
   const [showMobileList, setShowMobileList] = useState(true);
 
-  const isAdmin = org?.adminIds?.includes(user?.uid ?? '');
+  const isAdmin = !!profile?.isAdmin || !!org?.adminIds?.includes(user?.uid ?? '');
 
   async function handleSendMessage(content: string, imageURL?: string) {
-    if (!user || !selectedRoom) return;
+    if (!user || !activeRoom) return;
     await sendMessage.mutateAsync({
       senderId: user.uid,
       senderName: user.displayName || 'Anonymous',
@@ -92,7 +94,7 @@ export default function RoomsPage() {
     if (!roomToDelete) return;
     try {
       await deleteRoom.mutateAsync(roomToDelete.id);
-      if (selectedRoom?.id === roomToDelete.id) setSelectedRoom(null);
+      if (selectedRoomId === roomToDelete.id) setSelectedRoomId(null);
       toast.success('Room deleted');
       setRoomToDelete(null);
     } catch {
@@ -101,7 +103,7 @@ export default function RoomsPage() {
   }
 
   function handleSelectRoom(room: Room) {
-    setSelectedRoom(room);
+    setSelectedRoomId(room.id);
     setShowMobileList(false);
   }
 
@@ -113,9 +115,16 @@ export default function RoomsPage() {
         description="End-to-end encrypted spaces for members and leadership"
       />
 
-      <div className="flex flex-1 overflow-hidden rounded-xl border border-border/80 bg-card">
+      {(roomsError || messagesError) && (
+        <QueryErrorBanner
+          message={messagesError || 'Unable to load chat rooms. Please retry.'}
+          onRetry={() => refetchRooms()}
+        />
+      )}
+
+      <div className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-border/80 bg-card">
         <div className={`w-full shrink-0 border-r border-border/80 bg-muted/20 sm:w-64 ${showMobileList ? 'block' : 'hidden sm:block'}`}>
-          {!showMobileList && selectedRoom && (
+          {!showMobileList && activeRoom && (
             <button
               onClick={() => setShowMobileList(true)}
               className="flex items-center gap-1.5 border-b p-3 text-sm font-medium text-muted-foreground hover:text-foreground sm:hidden"
@@ -126,7 +135,7 @@ export default function RoomsPage() {
           )}
           <RoomList
             rooms={rooms ?? []}
-            selectedRoomId={selectedRoom?.id ?? null}
+            selectedRoomId={activeRoom?.id ?? null}
             onSelect={handleSelectRoom}
             canCreate={!!isAdmin}
             onCreateClick={() => {
@@ -137,11 +146,11 @@ export default function RoomsPage() {
           />
         </div>
 
-        <div className={`flex flex-1 flex-col ${showMobileList ? 'hidden sm:block' : 'block'}`}>
-          {selectedRoom && (
+        <div className={`min-h-0 flex-1 flex-col ${showMobileList ? 'hidden sm:flex' : 'flex'}`}>
+          {activeRoom && (
             <div className="flex items-center justify-between border-b border-border/80 px-3 py-2">
               <button
-                onClick={() => { setSelectedRoom(null); setShowMobileList(true); }}
+                onClick={() => { setSelectedRoomId(null); setShowMobileList(true); }}
                 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                 title="All rooms"
               >
@@ -154,7 +163,7 @@ export default function RoomsPage() {
                     variant="ghost"
                     size="icon-sm"
                     onClick={() => {
-                      setEditingRoom(selectedRoom);
+                      setEditingRoom(activeRoom);
                       setDialogOpen(true);
                     }}
                     title="Edit room"
@@ -164,7 +173,7 @@ export default function RoomsPage() {
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    onClick={() => setRoomToDelete(selectedRoom)}
+                    onClick={() => setRoomToDelete(activeRoom)}
                     title="Delete room"
                     aria-label="Delete room"
                     className="hover:text-destructive"
@@ -175,9 +184,9 @@ export default function RoomsPage() {
               )}
             </div>
           )}
-          <div className="flex-1 overflow-hidden">
+          <div className="min-h-0 flex-1 overflow-hidden">
             <ChatView
-              room={selectedRoom}
+              room={activeRoom}
               messages={messages}
               isMessagesLoading={messagesLoading}
               onSendMessage={handleSendMessage}

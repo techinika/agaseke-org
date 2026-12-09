@@ -167,6 +167,7 @@ export function DonationTable({ donations, isLoading, org }: DonationTableProps)
         },
       ],
       notes: [
+        ...(donation.message ? [`Donor message: "${donation.message}"`] : []),
         `Thank you for supporting ${orgMeta.name}. Please retain this receipt for your personal records.`,
       ],
     });
@@ -263,6 +264,11 @@ export function DonationTable({ donations, isLoading, org }: DonationTableProps)
             <p className="text-xs text-muted-foreground truncate">
               {donation.campaignName || 'General fund'} · {frequencyLabels[donation.frequency] || donation.frequency}
             </p>
+            {donation.message && (
+              <p className="line-clamp-2 text-xs italic text-muted-foreground">
+                &ldquo;{donation.message}&rdquo;
+              </p>
+            )}
             <div className="flex items-center justify-between border-t border-border/60 pt-2">
               <div>
                 <p className="font-mono text-sm font-semibold tabular-nums">
@@ -309,6 +315,11 @@ export function DonationTable({ donations, isLoading, org }: DonationTableProps)
                     <p className="font-medium">{donation.donorName}</p>
                     {donation.donorEmail && (
                       <p className="text-xs text-muted-foreground">{donation.donorEmail}</p>
+                    )}
+                    {donation.message && (
+                      <p className="mt-0.5 max-w-xs truncate text-xs italic text-muted-foreground" title={donation.message}>
+                        &ldquo;{donation.message}&rdquo;
+                      </p>
                     )}
                   </div>
                 </TableCell>

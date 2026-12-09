@@ -205,22 +205,33 @@ async function handleInitiate(request: Request, env: Env): Promise<Response> {
         projectId
       );
 
-      await firestoreSet(
+      const existingMember = await firestoreGet(
         `organizations/${orgId}/members`,
         decodedUser.uid,
-        {
-          userId: decodedUser.uid,
-          membershipId,
-          tierId,
-          status: initialStatus,
-          depositId,
-          joinedAt: now,
-          displayName: memberDisplayName,
-          photoURL: memberPhoto,
-        },
         accessToken,
         projectId
       );
+      const keepActiveDuringPendingCheckout =
+        !isFreeTier && existingMember?.status === 'active';
+
+      if (!keepActiveDuringPendingCheckout) {
+        await firestoreSet(
+          `organizations/${orgId}/members`,
+          decodedUser.uid,
+          {
+            userId: decodedUser.uid,
+            membershipId,
+            tierId,
+            status: initialStatus,
+            depositId,
+            joinedAt: now,
+            displayName: memberDisplayName,
+            photoURL: memberPhoto,
+          },
+          accessToken,
+          projectId
+        );
+      }
 
       await firestoreArrayUnion('organizations', orgId, 'memberIds', [decodedUser.uid], accessToken, projectId);
 
@@ -319,6 +330,10 @@ async function handleInitiate(request: Request, env: Env): Promise<Response> {
       typeof body.donorEmail === 'string' && body.donorEmail.trim()
         ? body.donorEmail.trim().slice(0, 200)
         : null;
+    const donorMessage =
+      typeof body.message === 'string' && body.message.trim()
+        ? body.message.trim().slice(0, 500)
+        : null;
 
     const notificationId = env.PESAPAL_IPN_URL_ID;
     if (!notificationId) {
@@ -361,6 +376,7 @@ async function handleInitiate(request: Request, env: Env): Promise<Response> {
         userId: decodedUser?.uid ?? null,
         donorName,
         donorEmail,
+        message: donorMessage,
         campaignId,
         campaignName: (campaign?.title as string) || null,
         intendedAmount,
@@ -695,7 +711,12 @@ async function processCompleted(depositId: string, env: Env, accessToken: string
           await firestoreUpdate(
             `organizations/${membership.orgId}/members`,
             membership.userId as string,
-            { status: 'active' },
+            {
+              status: 'active',
+              membershipId: membership.id,
+              tierId: membership.tierId,
+              depositId,
+            },
             accessToken,
             projectId
           );
@@ -773,13 +794,21 @@ async function processFailed(depositId: string, reason: string, env: Env, access
         await firestoreUpdate('memberships', membership.id, { status: 'failed' }, accessToken, projectId);
 
         if (membership.orgId && membership.userId) {
-          await firestoreUpdate(
+          const currentMember = await firestoreGet(
             `organizations/${membership.orgId}/members`,
             membership.userId as string,
-            { status: 'failed' },
             accessToken,
             projectId
           );
+          if (currentMember && currentMember.status !== 'active' && currentMember.depositId === depositId) {
+            await firestoreUpdate(
+              `organizations/${membership.orgId}/members`,
+              membership.userId as string,
+              { status: 'failed' },
+              accessToken,
+              projectId
+            );
+          }
         }
 
         const user = membership.userId ? await firestoreGet('users', membership.userId as string, accessToken, projectId) : null;

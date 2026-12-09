@@ -25,6 +25,15 @@ async function getKey(roomId: string, userId: string): Promise<CryptoKey> {
   );
 }
 
+function bytesToBase64(bytes: Uint8Array): string {
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
 export async function encryptMessage(
   content: string,
   roomId: string,
@@ -42,7 +51,7 @@ export async function encryptMessage(
     const combined = new Uint8Array(iv.length + encrypted.byteLength);
     combined.set(iv);
     combined.set(new Uint8Array(encrypted), iv.length);
-    return btoa(String.fromCharCode(...combined));
+    return bytesToBase64(combined);
   } catch {
     return content;
   }
@@ -55,11 +64,11 @@ export async function decryptMessage(
 ): Promise<string> {
   try {
     const key = await getKey(roomId, userId);
-    const combined = new Uint8Array(
-      atob(encryptedContent)
-        .split('')
-        .map((c) => c.charCodeAt(0))
-    );
+    const raw = atob(encryptedContent);
+    const combined = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) {
+      combined[i] = raw.charCodeAt(i);
+    }
     const iv = combined.slice(0, 12);
     const data = combined.slice(12);
     const decrypted = await crypto.subtle.decrypt(
@@ -76,5 +85,5 @@ export async function decryptMessage(
 export async function generateRoomKey(roomId: string): Promise<string> {
   const key = await getKey(roomId, 'system');
   const exported = await crypto.subtle.exportKey('raw', key);
-  return btoa(String.fromCharCode(...new Uint8Array(exported)));
+  return bytesToBase64(new Uint8Array(exported));
 }

@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/shared/page-header';
+import { StatCardGrid, StatCardItem } from '@/components/shared/stat-card';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { TopUserMenu } from '@/components/shared/top-user-menu';
 import { QuorumLogo } from '@/components/shared/quorum-logo';
@@ -433,48 +434,56 @@ export default function AdminOrganizationsPage() {
         />
 
         {/* Crisp KPI Ledger Strip */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-          <Card>
-            <CardContent className="p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Organizations
-              </p>
-              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums">
-                {orgsLoading ? '—' : stats.total}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Active portals
-              </p>
-              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-success">
-                {orgsLoading ? '—' : stats.active}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Pending payouts
-              </p>
-              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
-                {withdrawalsLoading ? '—' : stats.pendingPayouts}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Super admins
-              </p>
-              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-primary">
-                {adminsLoading ? '—' : stats.totalAdmins}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+        <StatCardGrid className="grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          <StatCardItem>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Organizations
+                </p>
+                <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums">
+                  {orgsLoading ? '—' : stats.total}
+                </p>
+              </CardContent>
+            </Card>
+          </StatCardItem>
+          <StatCardItem>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Active portals
+                </p>
+                <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-success">
+                  {orgsLoading ? '—' : stats.active}
+                </p>
+              </CardContent>
+            </Card>
+          </StatCardItem>
+          <StatCardItem>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Pending payouts
+                </p>
+                <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+                  {withdrawalsLoading ? '—' : stats.pendingPayouts}
+                </p>
+              </CardContent>
+            </Card>
+          </StatCardItem>
+          <StatCardItem>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Super admins
+                </p>
+                <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-primary">
+                  {adminsLoading ? '—' : stats.totalAdmins}
+                </p>
+              </CardContent>
+            </Card>
+          </StatCardItem>
+        </StatCardGrid>
 
         <Tabs
           value={activeTab}

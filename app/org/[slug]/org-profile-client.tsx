@@ -18,10 +18,8 @@ import PublicOrgHeader from '@/components/shared/public-org-header';
 import PublicOrgFooter from '@/components/shared/public-org-footer';
 import { RichTextContent } from '@/components/shared/rich-text-content';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
-import { useOrgMembers } from '@/hooks/use-members';
 import { useActiveCampaigns } from '@/hooks/use-campaigns';
 import { useActiveTiers } from '@/hooks/use-tiers';
-import { useCampaignDonationTotals } from '@/hooks/use-campaign-donations';
 import { format } from 'date-fns';
 import { BrandColorWrapper } from '@/components/shared/brand-color-wrapper';
 import { OrgNotFound } from '@/components/shared/org-not-found';
@@ -36,12 +34,10 @@ interface OrgProfileClientProps {
 export default function OrgProfileClient({ slug, initialOrg }: OrgProfileClientProps) {
   const { data: queryOrg, isLoading: orgLoading } = useOrganizationBySlug(slug);
   const org = (queryOrg ?? initialOrg) as Organization | null | undefined;
-  const { data: members } = useOrgMembers(org?.id ?? '', 'active');
   const { data: campaigns } = useActiveCampaigns(org?.id ?? '');
-  const { data: campaignTotals } = useCampaignDonationTotals(org?.id ?? '');
   const { data: tiers } = useActiveTiers(org?.id ?? '');
 
-  if (orgLoading) {
+  if (orgLoading && !org) {
     return (
       <div className="min-h-screen bg-background">
         <Skeleton className="h-64 w-full" />
@@ -155,8 +151,7 @@ export default function OrgProfileClient({ slug, initialOrg }: OrgProfileClientP
                     </div>
                     <div className="mt-5 grid gap-5 sm:grid-cols-2">
                       {campaigns.slice(0, 2).map((c) => {
-                        const computedRaised = campaignTotals?.[c.id] ?? 0;
-                        const raisedAmount = Math.max(c.raisedAmount, computedRaised);
+                        const raisedAmount = c.raisedAmount ?? 0;
                         const progress = c.goalAmount > 0 ? Math.min((raisedAmount / c.goalAmount) * 100, 100) : 0;
                         return (
                           <div
@@ -290,7 +285,7 @@ export default function OrgProfileClient({ slug, initialOrg }: OrgProfileClientP
                     </div>
                     <div className="flex items-center justify-between py-3">
                       <dt className="text-muted-foreground">Active members</dt>
-                      <dd className="font-mono font-medium tabular-nums">{members?.length ?? 0}</dd>
+                      <dd className="font-mono font-medium tabular-nums">{org.memberIds?.length ?? 0}</dd>
                     </div>
                     <div className="flex items-center justify-between py-3 last:pb-0">
                       <dt className="text-muted-foreground">Status</dt>

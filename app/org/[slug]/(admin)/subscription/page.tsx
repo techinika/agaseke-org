@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { PageHeader } from '@/components/shared/page-header';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
 import {
   PrintPreviewDialog,
   toPrintableOrg,
@@ -62,6 +63,8 @@ export default function SubscriptionPage() {
   const [currentEndDate, setCurrentEndDate] = useState<string>('');
   const [memberCount, setMemberCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [months, setMonths] = useState(1);
   const [printDoc, setPrintDoc] = useState<PrintableDocumentData | null>(null);
 
@@ -79,22 +82,26 @@ export default function SubscriptionPage() {
           },
           body: JSON.stringify({ slug }),
         });
-        if (res.ok && !cancelled) {
+        if (!res.ok) throw new Error('Failed to load subscription details');
+        if (!cancelled) {
           const data = await res.json();
           setCurrentPlan(data.plan || 'starter');
           setCurrentMonths(data.months || 1);
           setCurrentEndDate(data.endDate || '');
           setMemberCount(typeof data.memberCount === 'number' ? data.memberCount : 0);
+          setFetchError(false);
         }
       } catch {
-        // Keep safe defaults
+        if (!cancelled) {
+          setFetchError(true);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
     fetchData();
     return () => { cancelled = true; };
-  }, [slug, user]);
+  }, [slug, user, reloadNonce]);
 
   const plan = SUBSCRIPTION_PRICING[currentPlan];
   const hasFiniteLimit = Number.isFinite(plan.maxMembers) && plan.maxMembers > 0;
@@ -214,6 +221,17 @@ export default function SubscriptionPage() {
           </Button>
         }
       />
+
+      {fetchError && (
+        <QueryErrorBanner
+          message="Could not reach the billing service. Displayed plan details may be out of date."
+          onRetry={() => {
+            setLoading(true);
+            setFetchError(false);
+            setReloadNonce((n) => n + 1);
+          }}
+        />
+      )}
 
       <Card>
         <CardHeader>

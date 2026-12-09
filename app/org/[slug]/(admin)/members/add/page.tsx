@@ -9,13 +9,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PageHeader } from '@/components/shared/page-header';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
 import { useTiers } from '@/hooks/use-tiers';
 import { useCreateMembership } from '@/hooks/use-memberships';
-import { useCreateOrgMember } from '@/hooks/use-members';
+import { useCreateOrgMember, useOrgMembers } from '@/hooks/use-members';
 import { useCreateTransaction } from '@/hooks/use-transactions';
-import { useOrganization } from '@/hooks/use-organization';
+import { useOrganizationBySlug } from '@/hooks/use-organization';
 import { calculateFee } from '@/lib/fees';
-import { CURRENCY, type SubscriptionPlan } from '@/lib/constants';
+import { CURRENCY, SUBSCRIPTION_PRICING, type SubscriptionPlan } from '@/lib/constants';
 import { Timestamp } from 'firebase/firestore';
 import { toast } from 'sonner';
 
@@ -28,9 +29,20 @@ export default function AddMemberPage() {
   const router = useRouter();
   const slug = params.slug as string;
 
-  const { data: org } = useOrganization(slug);
+  const {
+    data: org,
+    isLoading: orgLoading,
+    isError: orgError,
+    refetch: refetchOrg,
+  } = useOrganizationBySlug(slug);
   const orgId = org?.id ?? '';
-  const { data: tiers, isLoading: tiersLoading } = useTiers(orgId);
+  const {
+    data: tiers,
+    isLoading: tiersLoading,
+    isError: tiersError,
+    refetch: refetchTiers,
+  } = useTiers(orgId);
+  const { data: activeMembers } = useOrgMembers(orgId, 'active');
   const createMembership = useCreateMembership(orgId);
   const createOrgMember = useCreateOrgMember(orgId);
   const createTransaction = useCreateTransaction(orgId);
@@ -43,13 +55,26 @@ export default function AddMemberPage() {
   const [loading, setLoading] = useState(false);
 
   const plan: SubscriptionPlan = org?.subscriptionPlan || 'starter';
+  const maxMembers = SUBSCRIPTION_PRICING[plan]?.maxMembers ?? 500;
+  const activeMemberCount = activeMembers?.length ?? org?.memberIds?.length ?? 0;
+  const isAtCapacity = Number.isFinite(maxMembers) && activeMemberCount >= maxMembers;
+
   const amountNum = parseFloat(amount) || 0;
   const fees = isPaid && amountNum > 0 ? calculateFee(amountNum, 'org', plan) : null;
 
   const activeTiers = tiers?.filter((t) => t.isActive) ?? [];
+  const selectedTier = activeTiers.find((t) => t.id === selectedTierId);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!orgId) {
+      toast.error('Organization data is still loading.');
+      return;
+    }
+    if (isAtCapacity) {
+      toast.error(`Member limit (${maxMembers}) reached for your current plan. Upgrade to add more members.`);
+      return;
+    }
     if (!displayName.trim() || !selectedTierId) {
       toast.error('Please enter a name and select a tier');
       return;
@@ -62,19 +87,21 @@ export default function AddMemberPage() {
     setLoading(true);
     try {
       const membershipId = generateId();
+      const depositId = isPaid && amountNum > 0 ? generateId() : undefined;
       const now = Timestamp.now();
-      const userId = `manual_${Date.now()}`;
+      const userId = `manual_${generateId()}`;
 
       await createMembership.mutateAsync({
         orgId,
         userId,
         tierId: selectedTierId,
+        tierName: selectedTier?.name,
         status: 'active',
         amount: isPaid ? amountNum : 0,
         startDate: now,
         renewsAt: null,
         autoRenew: false,
-        depositId: isPaid ? generateId() : undefined,
+        depositId,
         createdAt: now,
       });
 
@@ -83,13 +110,13 @@ export default function AddMemberPage() {
         membershipId,
         tierId: selectedTierId,
         status: 'active',
+        depositId,
         joinedAt: now,
         displayName: displayName.trim(),
         photoURL: null,
       });
 
-      if (isPaid && amountNum > 0) {
-        const depositId = generateId();
+      if (isPaid && amountNum > 0 && depositId) {
         await createTransaction.mutateAsync({
           orgId,
           userId,
@@ -107,7 +134,7 @@ export default function AddMemberPage() {
         });
       }
 
-      toast.success(`Added ${displayName} as a member`);
+      toast.success(`Added ${displayName.trim()} as a member`);
       router.push(`/org/${slug}/members`);
     } catch {
       toast.error('Failed to add member');
@@ -116,10 +143,28 @@ export default function AddMemberPage() {
     }
   }
 
-  if (tiersLoading) {
+  if (orgLoading || tiersLoading) {
     return (
       <div className="flex items-center justify-center py-20">
         <Loader2 className="size-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (orgError || tiersError) {
+    return (
+      <div className="space-y-6">
+        <Button variant="ghost" size="sm" onClick={() => router.push(`/org/${slug}/members`)} className="-ml-2">
+          <ArrowLeft className="mr-2 size-4" />
+          Back to members
+        </Button>
+        <QueryErrorBanner
+          message="Unable to load organization tiers. Please retry."
+          onRetry={() => {
+            refetchOrg();
+            refetchTiers();
+          }}
+        />
       </div>
     );
   }
@@ -162,6 +207,13 @@ export default function AddMemberPage() {
         />
       </div>
 
+      {isAtCapacity && (
+        <QueryErrorBanner
+          message={`Your ${SUBSCRIPTION_PRICING[plan].label} plan is at capacity (${activeMemberCount}/${maxMembers} active members). Upgrade your plan to add more members.`}
+          onRetry={() => router.push(`/org/${slug}/subscription`)}
+        />
+      )}
+
       <div className="max-w-2xl">
         <Card>
           <CardHeader>
@@ -200,11 +252,19 @@ export default function AddMemberPage() {
                     <SelectValue placeholder="Select a tier" />
                   </SelectTrigger>
                   <SelectContent>
-                    {activeTiers.map((tier) => (
-                      <SelectItem key={tier.id} value={tier.id}>
-                        {tier.name} — ${tier.price}/{tier.billingCycle === 'annual' ? 'year' : 'month'}
-                      </SelectItem>
-                    ))}
+                    {activeTiers.map((tier) => {
+                      const cycleLabel =
+                        tier.billingCycle === 'one_time'
+                          ? 'once'
+                          : tier.billingCycle === 'annual'
+                            ? 'year'
+                            : 'month';
+                      return (
+                        <SelectItem key={tier.id} value={tier.id}>
+                          {tier.name} — {tier.price <= 0 ? 'Free' : `$${tier.price}/${cycleLabel}`}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>
@@ -254,7 +314,7 @@ export default function AddMemberPage() {
                 </Button>
                 <Button
                   type="submit"
-                  disabled={loading || !displayName.trim() || !selectedTierId}
+                  disabled={loading || isAtCapacity || !displayName.trim() || !selectedTierId}
                 >
                   {loading ? (
                     <Loader2 className="mr-2 size-4 animate-spin" />

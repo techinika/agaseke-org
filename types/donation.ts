@@ -13,6 +13,7 @@ export interface Donation {
   platformFee: number;
   orgReceives: number;
   depositId?: string;
+  message?: string | null;
   frequency: DonationFrequency;
   status: 'pending' | 'active' | 'failed' | 'cancelled' | 'completed';
   nextBillingDate: Timestamp | null;

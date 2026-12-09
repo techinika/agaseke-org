@@ -10,7 +10,6 @@ import PublicOrgFooter from '@/components/shared/public-org-footer';
 import { EmptyState } from '@/components/shared/empty-state';
 import { useActiveTiers } from '@/hooks/use-tiers';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
-import { useOrgMembers } from '@/hooks/use-members';
 import { useAuthStore } from '@/store/auth-store';
 import { CURRENCY_SYMBOL } from '@/lib/constants';
 import { BrandColorWrapper } from '@/components/shared/brand-color-wrapper';
@@ -31,7 +30,7 @@ export default function JoinClient({ slug, initialOrg }: JoinClientProps) {
   const { data: queryOrg, isLoading: orgLoading } = useOrganizationBySlug(slug);
   const org = (queryOrg ?? initialOrg) as Organization | null | undefined;
   const { data: tiers, isLoading: tiersLoading } = useActiveTiers(org?.id ?? '');
-  const { data: members } = useOrgMembers(org?.id ?? '', 'active');
+  const memberCount = org?.memberIds?.length ?? 0;
 
   const preselectedTierId = searchParams.get('tierId');
   const preselectedTierValid = !!(
@@ -58,7 +57,7 @@ export default function JoinClient({ slug, initialOrg }: JoinClientProps) {
     router.push(`/org/${slug}/join/checkout?tierId=${tierId}`);
   }
 
-  if (orgLoading || tiersLoading || preselectedTierValid) {
+  if ((orgLoading && !org) || tiersLoading || preselectedTierValid) {
     return (
       <div className="min-h-screen bg-background py-12">
         <div className="mx-auto max-w-5xl px-4">
@@ -109,9 +108,9 @@ export default function JoinClient({ slug, initialOrg }: JoinClientProps) {
                       {plainDescription}
                     </p>
                   )}
-                  {members && (
+                  {memberCount > 0 && (
                     <p className="mt-1.5 font-mono text-xs text-white/75 tabular-nums">
-                      {members.length.toLocaleString()} active member{members.length !== 1 ? 's' : ''}
+                      {memberCount.toLocaleString()} member{memberCount !== 1 ? 's' : ''}
                     </p>
                   )}
                 </div>

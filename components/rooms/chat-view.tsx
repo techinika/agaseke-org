@@ -122,6 +122,12 @@ export function ChatView({
   function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setUploadError('Image must be 5 MB or smaller.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    setUploadError(null);
     if (pendingImage) URL.revokeObjectURL(pendingImage.preview);
     setPendingImage({
       file,

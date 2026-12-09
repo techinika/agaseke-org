@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import PublicOrgHeader from '@/components/shared/public-org-header';
 import PublicOrgFooter from '@/components/shared/public-org-footer';
 import { EmptyState } from '@/components/shared/empty-state';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
 import { RoomList } from '@/components/rooms/room-list';
 import { ChatView } from '@/components/rooms/chat-view';
 import { CreateRoomDialog } from '@/components/rooms/create-room-dialog';
@@ -31,34 +32,36 @@ interface PublicChatClientProps {
 
 export default function PublicChatClient({ slug, initialOrg }: PublicChatClientProps) {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, profile } = useAuthStore();
   const { data: queryOrg, isLoading: orgLoading } = useOrganizationBySlug(slug);
   const org = (queryOrg ?? initialOrg) as Organization | null | undefined;
   const orgId = org?.id ?? '';
   const { data: membership, isLoading: membershipLoading } = useUserMembership(orgId, user?.uid ?? '');
-  const isAdmin = !!user && !!org?.adminIds?.includes(user.uid);
+  const isAdmin = !!user && (!!profile?.isAdmin || !!org?.adminIds?.includes(user.uid));
   const isMember = (!!membership && membership.status === 'active') || isAdmin;
 
-  const { data: rooms, isLoading: roomsLoading } = useRooms(orgId);
+  const { data: rooms, isLoading: roomsLoading, isError: roomsError, refetch: refetchRooms } = useRooms(orgId);
   const { data: tiers } = useTiers(orgId);
-  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [showMobileList, setShowMobileList] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
   const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
 
-  const { messages, isLoading: messagesLoading } = useRoomMessages(
+  const activeRoom = rooms?.find((r) => r.id === selectedRoomId) ?? null;
+
+  const { messages, isLoading: messagesLoading, error: messagesError } = useRoomMessages(
     orgId,
-    selectedRoom?.id ?? null
+    activeRoom?.id ?? null
   );
 
-  const sendMessage = useSendMessage(orgId, selectedRoom?.id ?? '');
+  const sendMessage = useSendMessage(orgId, activeRoom?.id ?? '');
   const createRoom = useCreateRoom(orgId);
   const updateRoom = useUpdateRoom(orgId);
   const deleteRoom = useDeleteRoom(orgId);
 
   async function handleSendMessage(content: string, imageURL?: string) {
-    if (!user || !selectedRoom) return;
+    if (!user || !activeRoom) return;
     await sendMessage.mutateAsync({
       senderId: user.uid,
       senderName: user.displayName || 'Anonymous',
@@ -106,7 +109,7 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
     if (!roomToDelete) return;
     try {
       await deleteRoom.mutateAsync(roomToDelete.id);
-      if (selectedRoom?.id === roomToDelete.id) setSelectedRoom(null);
+      if (selectedRoomId === roomToDelete.id) setSelectedRoomId(null);
       toast.success('Room deleted');
       setRoomToDelete(null);
     } catch {
@@ -115,11 +118,11 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
   }
 
   function handleSelectRoom(room: Room) {
-    setSelectedRoom(room);
+    setSelectedRoomId(room.id);
     setShowMobileList(false);
   }
 
-  if (orgLoading || membershipLoading) {
+  if ((orgLoading && !org) || (!!user && membershipLoading)) {
     return (
       <div className="min-h-screen bg-background">
         <div className="mx-auto max-w-6xl px-4 py-12">
@@ -181,21 +184,18 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
     <BrandColorWrapper org={org}>
       <div className="flex min-h-screen flex-col bg-background">
         <PublicOrgHeader org={org} slug={slug} />
-        <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {!showMobileList && selectedRoom && (
-            <button
-              onClick={() => setShowMobileList(true)}
-              className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground sm:hidden"
-            >
-              <ArrowLeft className="size-4" />
-              All rooms
-            </button>
+        <div className="mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 py-6 sm:px-6 lg:px-8">
+          {(roomsError || messagesError) && (
+            <QueryErrorBanner
+              message={messagesError || 'Unable to load chat rooms. Please retry.'}
+              onRetry={() => refetchRooms()}
+            />
           )}
-          <div className="flex h-[calc(100dvh-12rem)] overflow-hidden rounded-xl border border-border/80 bg-card md:h-[calc(100vh-12rem)]">
+          <div className="flex h-[calc(100dvh-13rem)] min-h-[440px] overflow-hidden rounded-xl border border-border/80 bg-card md:h-[calc(100vh-12rem)]">
             <div className={`w-full shrink-0 border-r border-border/80 bg-muted/20 sm:w-68 ${showMobileList ? 'block' : 'hidden sm:block'}`}>
               <RoomList
                 rooms={rooms ?? []}
-                selectedRoomId={selectedRoom?.id ?? null}
+                selectedRoomId={activeRoom?.id ?? null}
                 onSelect={handleSelectRoom}
                 canCreate={isAdmin}
                 onCreateClick={() => {
@@ -205,35 +205,47 @@ export default function PublicChatClient({ slug, initialOrg }: PublicChatClientP
                 isLoading={roomsLoading}
               />
             </div>
-            <div className={`flex flex-1 flex-col ${showMobileList ? 'hidden sm:flex' : 'flex'}`}>
-              {selectedRoom && isAdmin && (
-                <div className="flex items-center justify-end gap-1 border-b border-border/80 px-3 py-1.5">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => {
-                      setEditingRoom(selectedRoom);
-                      setDialogOpen(true);
-                    }}
-                    title="Edit room"
+            <div className={`min-h-0 flex-1 flex-col ${showMobileList ? 'hidden sm:flex' : 'flex'}`}>
+              {activeRoom && (
+                <div className="flex items-center justify-between border-b border-border/80 px-3 py-2">
+                  <button
+                    onClick={() => { setSelectedRoomId(null); setShowMobileList(true); }}
+                    className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                    title="All rooms"
                   >
-                    <Pencil className="size-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => setRoomToDelete(selectedRoom)}
-                    title="Delete room"
-                    aria-label="Delete room"
-                    className="hover:text-destructive"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
+                    <ArrowLeft className="size-3.5" />
+                    All rooms
+                  </button>
+                  {isAdmin && (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => {
+                          setEditingRoom(activeRoom);
+                          setDialogOpen(true);
+                        }}
+                        title="Edit room"
+                      >
+                        <Pencil className="size-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => setRoomToDelete(activeRoom)}
+                        title="Delete room"
+                        aria-label="Delete room"
+                        className="hover:text-destructive"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
-              <div className="flex-1 overflow-hidden">
+              <div className="min-h-0 flex-1 overflow-hidden">
                 <ChatView
-                  room={selectedRoom}
+                  room={activeRoom}
                   messages={messages}
                   isMessagesLoading={messagesLoading}
                   onSendMessage={handleSendMessage}

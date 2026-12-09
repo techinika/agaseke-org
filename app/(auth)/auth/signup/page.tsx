@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,15 +14,25 @@ import { signUpWithEmail, logInWithGoogle, createUserDocument } from '@/lib/fire
 import { useAuthStore } from '@/store/auth-store';
 import { toast } from 'sonner';
 
-export default function SignupPage() {
+function SignupForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTo = searchParams.get('redirect');
   const { user, isLoading: authLoading } = useAuthStore();
+
+  const safeRedirectPath =
+    redirectTo &&
+    redirectTo.startsWith('/') &&
+    !redirectTo.startsWith('//') &&
+    !redirectTo.startsWith('/auth/')
+      ? redirectTo
+      : '/org';
 
   useEffect(() => {
     if (!authLoading && user) {
-      router.push('/org');
+      router.replace(safeRedirectPath);
     }
-  }, [user, authLoading, router]);
+  }, [user, authLoading, router, safeRedirectPath]);
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -66,7 +76,7 @@ export default function SignupPage() {
         displayName: user.displayName || 'User',
         photoURL: user.photoURL,
       });
-      router.push('/org');
+      router.push(safeRedirectPath);
     }
   }
 
@@ -77,7 +87,14 @@ export default function SignupPage() {
       footer={
         <>
           Already have an account?{' '}
-          <Link href="/auth/login" className="font-medium text-primary hover:underline">
+          <Link
+            href={
+              safeRedirectPath !== '/org'
+                ? `/auth/login?redirect=${encodeURIComponent(safeRedirectPath)}`
+                : '/auth/login'
+            }
+            className="font-medium text-primary hover:underline"
+          >
             Sign in
           </Link>
         </>
@@ -171,5 +188,19 @@ export default function SignupPage() {
         </CardContent>
       </Card>
     </AuthSplitShell>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center">
+          <div className="size-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+        </div>
+      }
+    >
+      <SignupForm />
+    </Suspense>
   );
 }

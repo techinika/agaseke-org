@@ -12,7 +12,6 @@ import { OrgNotFound } from '@/components/shared/org-not-found';
 import { BrandColorWrapper } from '@/components/shared/brand-color-wrapper';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
 import { useCampaign } from '@/hooks/use-campaigns';
-import { useCampaignDonationTotals } from '@/hooks/use-campaign-donations';
 import { CURRENCY } from '@/lib/constants';
 import { format } from 'date-fns';
 import type { Organization } from '@/types/organization';
@@ -29,9 +28,8 @@ export default function CampaignDetailClient({ slug, campaignId, initialOrg }: C
   const { data: queryOrg, isLoading: orgLoading } = useOrganizationBySlug(slug);
   const org = (queryOrg ?? initialOrg) as Organization | null | undefined;
   const { data: campaign, isLoading: campaignLoading } = useCampaign(org?.id ?? '', campaignId);
-  const { data: campaignTotals } = useCampaignDonationTotals(org?.id ?? '');
 
-  if (orgLoading || campaignLoading) {
+  if ((orgLoading && !org) || campaignLoading) {
     return (
       <div className="min-h-screen bg-background">
         <div className="mx-auto max-w-6xl px-4 py-12">
@@ -49,8 +47,7 @@ export default function CampaignDetailClient({ slug, campaignId, initialOrg }: C
     return <OrgNotFound />;
   }
 
-  const computedRaised = campaignTotals?.[campaign.id] ?? 0;
-  const raised = Math.max(campaign.raisedAmount, computedRaised);
+  const raised = campaign.raisedAmount ?? 0;
   const goal = campaign.goalAmount;
   const progress = goal > 0 ? Math.min((raised / goal) * 100, 100) : 0;
   const remaining = Math.max(goal - raised, 0);
@@ -74,7 +71,7 @@ export default function CampaignDetailClient({ slug, campaignId, initialOrg }: C
               <h1 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
                 {campaign.title}
               </h1>
-              {campaign.endDate && (
+              {campaign.endDate?.toDate && (
                 <p className="mt-2.5 flex items-center gap-2 text-sm text-white/80">
                   <Calendar className="size-4" />
                   Ends {format(campaign.endDate.toDate(), 'MMMM d, yyyy')}
@@ -153,7 +150,7 @@ export default function CampaignDetailClient({ slug, campaignId, initialOrg }: C
                         <ChevronRight className="size-4" />
                       </Button>
 
-                      {campaign.endDate && (
+                      {campaign.endDate?.toDate && (
                         <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
                           <Calendar className="size-3.5" />
                           Campaign ends {format(campaign.endDate.toDate(), 'MMM d, yyyy')}

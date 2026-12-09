@@ -7,7 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/shared/page-header';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
+import { useOrganizationBySlug } from '@/hooks/use-organization';
 import {
   SUBSCRIPTION_PRICING,
   type SubscriptionPlan,
@@ -21,6 +24,10 @@ import { toast } from 'sonner';
 
 const planOrder: SubscriptionPlan[] = ['starter', 'growth', 'enterprise'];
 
+function isValidPlan(value: string | null | undefined): value is SubscriptionPlan {
+  return !!value && planOrder.includes(value as SubscriptionPlan);
+}
+
 function formatPrice(price: number): string {
   return price % 1 === 0 ? price.toString() : price.toFixed(2);
 }
@@ -31,16 +38,23 @@ function UpgradePageContent() {
   const searchParams = useSearchParams();
   const slug = params.slug as string;
   const { user } = useAuthStore();
+  const { data: org, isLoading: orgLoading, isError: orgError, refetch: refetchOrg } = useOrganizationBySlug(slug);
 
-  const currentPlan = (searchParams.get('currentPlan') as SubscriptionPlan) || 'starter';
-  const targetPlanParam = searchParams.get('targetPlan') as SubscriptionPlan | null;
+  const rawParamPlan = searchParams.get('currentPlan');
+  const currentPlan: SubscriptionPlan = isValidPlan(org?.subscriptionPlan)
+    ? org.subscriptionPlan
+    : isValidPlan(rawParamPlan)
+      ? rawParamPlan
+      : 'starter';
+
+  const targetPlanParam = searchParams.get('targetPlan');
   const initialMonths = (() => {
     const parsed = parseInt(searchParams.get('months') || '1', 10);
     if (!Number.isFinite(parsed) || parsed < 1) return 1;
     return Math.min(MAX_SUBSCRIPTION_MONTHS, parsed);
   })();
   const [months, setMonths] = useState(initialMonths);
-  const [loading, setLoading] = useState(false);
+  const [loadingPlan, setLoadingPlan] = useState<SubscriptionPlan | null>(null);
 
   const currentIdx = planOrder.indexOf(currentPlan);
   const availablePlans = planOrder.filter((_, i) => i !== currentIdx);
@@ -62,7 +76,7 @@ function UpgradePageContent() {
       toast.error('Please log in to change your plan');
       return;
     }
-    setLoading(true);
+    setLoadingPlan(targetPlan);
     try {
       const token = await user.getIdToken();
       const res = await fetch(`${WORKERS.subscriptions.url}/change-plan`, {
@@ -91,8 +105,21 @@ function UpgradePageContent() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to change plan');
     } finally {
-      setLoading(false);
+      setLoadingPlan(null);
     }
+  }
+
+  if (orgLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-32 rounded-xl" />
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Skeleton className="h-80 rounded-xl" />
+          <Skeleton className="h-80 rounded-xl" />
+        </div>
+      </div>
+    );
   }
 
   const currentInfo = SUBSCRIPTION_PRICING[currentPlan];
@@ -115,6 +142,13 @@ function UpgradePageContent() {
           description={`Currently active on the ${currentInfo.label} plan`}
         />
       </div>
+
+      {orgError && (
+        <QueryErrorBanner
+          message="Unable to load current organization plan. Please retry."
+          onRetry={() => refetchOrg()}
+        />
+      )}
 
       <Card>
         <CardHeader>
@@ -172,8 +206,9 @@ function UpgradePageContent() {
       <div className="grid gap-6 lg:grid-cols-2">
         {availablePlans.map((planKey) => {
           const planInfo = SUBSCRIPTION_PRICING[planKey];
-          const isHigher = planOrder.indexOf(planKey) > planOrder.indexOf(currentPlan);
+          const isHigher = planOrder.indexOf(planKey) > currentIdx;
           const pricing = calculatePrice(planKey, months);
+          const isCardLoading = loadingPlan === planKey;
 
           const isHighlighted = targetPlanParam === planKey;
           return (
@@ -268,9 +303,9 @@ function UpgradePageContent() {
                   className="w-full"
                   variant={isHigher ? 'default' : 'outline'}
                   onClick={() => handlePlanChange(planKey)}
-                  disabled={loading}
+                  disabled={loadingPlan !== null}
                 >
-                  {loading ? (
+                  {isCardLoading ? (
                     <Loader2 className="mr-2 size-4 animate-spin" />
                   ) : isHigher ? (
                     <Crown className="mr-2 size-4" />

@@ -1,5 +1,88 @@
-import { cn } from '@/lib/utils';
+'use client';
+
+import type { ReactNode } from 'react';
+import { motion, useReducedMotion, type Variants } from 'framer-motion';
 import { LucideIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
+const kpiGridVariants: Variants = {
+  hidden: {},
+  visible: {
+    transition: {
+      staggerChildren: 0.06,
+      delayChildren: 0.02,
+    },
+  },
+};
+
+const kpiCardVariants: Variants = {
+  hidden: { opacity: 0, y: 12 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 0.28,
+      ease: EASE_OUT_EXPO,
+    },
+  },
+};
+
+interface StatCardGridProps {
+  children: ReactNode;
+  className?: string;
+}
+
+export function StatCardGrid({ children, className }: StatCardGridProps) {
+  const prefersReducedMotion = useReducedMotion();
+
+  if (prefersReducedMotion) {
+    return (
+      <div
+        className={cn(
+          'grid gap-4 grid-cols-[repeat(auto-fill,minmax(240px,1fr))]',
+          className
+        )}
+      >
+        {children}
+      </div>
+    );
+  }
+
+  return (
+    <motion.div
+      variants={kpiGridVariants}
+      initial="hidden"
+      animate="visible"
+      className={cn(
+        'grid gap-4 grid-cols-[repeat(auto-fill,minmax(240px,1fr))]',
+        className
+      )}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+interface StatCardItemProps {
+  children: ReactNode;
+  className?: string;
+}
+
+export function StatCardItem({ children, className }: StatCardItemProps) {
+  const prefersReducedMotion = useReducedMotion();
+
+  if (prefersReducedMotion) {
+    return <div className={className}>{children}</div>;
+  }
+
+  return (
+    <motion.div variants={kpiCardVariants} className={className}>
+      {children}
+    </motion.div>
+  );
+}
 
 interface StatCardProps {
   title: string;
@@ -11,10 +94,12 @@ interface StatCardProps {
 }
 
 export function StatCard({ title, value, icon: Icon, description, trend, className }: StatCardProps) {
-  return (
+  const prefersReducedMotion = useReducedMotion();
+
+  const cardBody = (
     <div
       className={cn(
-        'flex flex-col justify-between rounded-xl border border-border/80 bg-card p-5 text-card-foreground',
+        'flex h-full flex-col justify-between rounded-xl border border-border/80 bg-card p-5 text-card-foreground transition-colors hover:border-border',
         className
       )}
     >
@@ -50,5 +135,15 @@ export function StatCard({ title, value, icon: Icon, description, trend, classNa
         )}
       </div>
     </div>
+  );
+
+  if (prefersReducedMotion) {
+    return cardBody;
+  }
+
+  return (
+    <motion.div variants={kpiCardVariants} className="h-full">
+      {cardBody}
+    </motion.div>
   );
 }

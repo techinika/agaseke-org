@@ -21,7 +21,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { StatCard } from '@/components/shared/stat-card';
+import { StatCard, StatCardGrid } from '@/components/shared/stat-card';
 import { PageHeader } from '@/components/shared/page-header';
 import { EmptyState } from '@/components/shared/empty-state';
 import { QueryErrorBanner } from '@/components/shared/query-error-banner';
@@ -256,7 +256,7 @@ export default function OrgDashboardPage() {
           ))}
         </div>
       ) : (
-        <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
+        <StatCardGrid>
           <StatCard
             title="Total Members"
             value={stats.memberCount.toLocaleString()}
@@ -281,7 +281,7 @@ export default function OrgDashboardPage() {
             icon={Megaphone}
             description={stats.activeCampaigns === 0 ? 'No active campaigns' : 'Currently accepting gifts'}
           />
-        </div>
+        </StatCardGrid>
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">

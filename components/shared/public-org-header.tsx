@@ -39,13 +39,15 @@ export default function PublicOrgHeader({ org, slug }: PublicOrgHeaderProps) {
     return pathname === path || pathname.startsWith(path + "/");
   };
 
+  const canAccessRooms = isMember || isOrgAdmin;
+
   const links = [
     { href: `/org/${slug}`, label: "Overview", mobileLabel: "Home", icon: Home },
     { href: `/org/${slug}/join`, label: "Membership", mobileLabel: "Join", icon: Users },
     { href: `/org/${slug}/donate`, label: "Donate", mobileLabel: "Donate", icon: Heart },
   ];
 
-  if (isMember) {
+  if (canAccessRooms) {
     links.push({
       href: `/org/${slug}/chat`,
       label: "Rooms",
@@ -128,7 +130,7 @@ export default function PublicOrgHeader({ org, slug }: PublicOrgHeaderProps) {
         <div
           className={cn(
             "grid h-15",
-            isMember ? "grid-cols-5" : "grid-cols-4"
+            canAccessRooms ? "grid-cols-5" : "grid-cols-4"
           )}
         >
           {links.map((link) => {

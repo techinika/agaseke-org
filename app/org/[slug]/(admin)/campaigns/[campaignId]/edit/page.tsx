@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/shared/page-header';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
 import { CampaignFormFields } from '@/components/donations/campaign-form-fields';
 import { useCampaign, useUpdateCampaign } from '@/hooks/use-campaigns';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
@@ -16,7 +17,7 @@ export default function EditCampaignPage() {
   const router = useRouter();
   const { data: org } = useOrganizationBySlug(slug);
   const orgId = org?.id ?? '';
-  const { data: campaign, isLoading } = useCampaign(orgId, campaignId);
+  const { data: campaign, isLoading, isError, refetch } = useCampaign(orgId, campaignId);
   const updateCampaign = useUpdateCampaign(orgId);
 
   async function handleUpdate(data: { title: string; description: string; goalAmount: number; endDate: string | null; platformFeePayer: 'org' | 'donor'; withdrawalTrigger: 'target_reached' | 'anytime' }) {
@@ -60,6 +61,21 @@ export default function EditCampaignPage() {
     );
   }
 
+  if (isError) {
+    return (
+      <div className="space-y-6">
+        <Link href={`/org/${slug}/campaigns`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" />
+          Back to campaigns
+        </Link>
+        <QueryErrorBanner
+          message="Unable to load campaign details. Please retry."
+          onRetry={() => refetch()}
+        />
+      </div>
+    );
+  }
+
   if (!campaign) {
     return (
       <div className="space-y-6">
@@ -95,7 +111,7 @@ export default function EditCampaignPage() {
             title: campaign.title,
             description: campaign.description,
             goalAmount: campaign.goalAmount,
-            endDate: campaign.endDate?.toDate().toISOString().split('T')[0] ?? '',
+            endDate: campaign.endDate?.toDate ? campaign.endDate.toDate().toISOString().split('T')[0] : '',
             platformFeePayer: campaign.platformFeePayer,
             withdrawalTrigger: campaign.withdrawalTrigger || 'anytime',
           }}

@@ -14,7 +14,6 @@ import PublicOrgHeader from '@/components/shared/public-org-header';
 import PublicOrgFooter from '@/components/shared/public-org-footer';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
 import { useActiveCampaigns } from '@/hooks/use-campaigns';
-import { useCampaignDonationTotals } from '@/hooks/use-campaign-donations';
 import { useAuthStore } from '@/store/auth-store';
 import { CURRENCY, CURRENCY_SYMBOL, DONATION_FREQUENCIES } from '@/lib/constants';
 import { format } from 'date-fns';
@@ -38,7 +37,6 @@ export default function DonateClient({ slug, initialOrg }: DonateClientProps) {
   const { data: queryOrg, isLoading: orgLoading } = useOrganizationBySlug(slug);
   const org = (queryOrg ?? initialOrg) as Organization | null | undefined;
   const { data: campaigns, isLoading: campaignsLoading } = useActiveCampaigns(org?.id ?? '');
-  const { data: campaignTotals } = useCampaignDonationTotals(org?.id ?? '');
 
   const [amount, setAmount] = useState(50);
   const [customAmount, setCustomAmount] = useState('');
@@ -88,7 +86,7 @@ export default function DonateClient({ slug, initialOrg }: DonateClientProps) {
     router.push(`/org/${slug}/donate/checkout?${params}`);
   }
 
-  if (orgLoading || campaignsLoading) {
+  if ((orgLoading && !org) || campaignsLoading) {
     return (
       <div className="min-h-screen bg-background py-12">
         <div className="mx-auto max-w-3xl px-4">
@@ -226,8 +224,7 @@ export default function DonateClient({ slug, initialOrg }: DonateClientProps) {
                         </p>
                       </button>
                       {campaigns.map((c) => {
-                        const computedRaised = campaignTotals?.[c.id] ?? 0;
-                        const raisedAmount = Math.max(c.raisedAmount, computedRaised);
+                        const raisedAmount = c.raisedAmount ?? 0;
                         const progress = c.goalAmount > 0 ? Math.min((raisedAmount / c.goalAmount) * 100, 100) : 0;
                         return (
                           <div key={c.id} className="relative">

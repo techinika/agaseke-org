@@ -56,8 +56,9 @@ export function useUpdateCampaign(orgId: string) {
     mutationFn: async ({ campaignId, data }: { campaignId: string; data: Partial<Campaign> }) => {
       await updateDocument(`${campaignsPath(orgId)}/${campaignId}`, data);
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['campaigns', orgId] });
+      queryClient.invalidateQueries({ queryKey: ['campaign', orgId, variables.campaignId] });
     },
   });
 }

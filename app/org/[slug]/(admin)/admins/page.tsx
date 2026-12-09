@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { Shield, UserPlus, Trash2, RefreshCw, Crown, Mail } from 'lucide-react';
 import { PageHeader } from '@/components/shared/page-header';
 import { EmptyState } from '@/components/shared/empty-state';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,8 +40,8 @@ export default function AdminsPage() {
   const { slug } = useParams<{ slug: string }>();
   const { data: org } = useOrganizationBySlug(slug);
   const orgId = org?.id ?? '';
-  const { user } = useAuthStore();
-  const { data: admins, isLoading } = useOrgAdmins(orgId);
+  const { user, profile } = useAuthStore();
+  const { data: admins, isLoading, isError, refetch } = useOrgAdmins(orgId);
   const addAdmin = useAddOrgAdmin(orgId);
   const updateAdmin = useUpdateOrgAdmin(orgId);
   const removeAdmin = useRemoveOrgAdmin(orgId);
@@ -52,7 +53,7 @@ export default function AdminsPage() {
   const [pendingAdmin, setPendingAdmin] = useState<{ email: string; displayName: string; role: AdminRole } | null>(null);
   const [adminToRemove, setAdminToRemove] = useState<{ id: string; uid: string; name: string; email?: string } | null>(null);
 
-  const isAdmin = org?.adminIds.includes(user?.uid ?? '');
+  const isAdmin = !!profile?.isAdmin || !!org?.adminIds.includes(user?.uid ?? '');
 
   const creatorUid = org?.adminIds?.[0];
   const { data: creatorProfile } = useUser(creatorUid);
@@ -241,6 +242,13 @@ export default function AdminsPage() {
         title="Admin Roles"
         description="Manage organization administrators and delegated permissions"
       />
+
+      {isError && (
+        <QueryErrorBanner
+          message="Unable to load organization administrators. Please retry."
+          onRetry={() => refetch()}
+        />
+      )}
 
       {isAdmin && (
         <Card>

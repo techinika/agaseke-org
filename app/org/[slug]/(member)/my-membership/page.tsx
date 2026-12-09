@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/shared/page-header';
 import { EmptyState } from '@/components/shared/empty-state';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
 import {
   PrintPreviewDialog,
   toPrintableOrg,
@@ -20,16 +21,31 @@ import { useAuthStore } from '@/store/auth-store';
 import { useUserMembership } from '@/hooks/use-memberships';
 import { useTiers } from '@/hooks/use-tiers';
 import { format } from 'date-fns';
-import { CURRENCY } from '@/lib/constants';
+import { CURRENCY, type BillingCycle } from '@/lib/constants';
 
 export default function MyMembershipPage() {
   const { slug } = useParams<{ slug: string }>();
   const { user, profile } = useAuthStore();
-  const { data: org, isLoading: orgLoading } = useOrganizationBySlug(slug);
-  const { data: membership, isLoading: membershipLoading } = useUserMembership(org?.id ?? '', user?.uid ?? '');
-  const { data: tiers } = useTiers(org?.id ?? '');
-  const tier = tiers?.find((t) => t.id === membership?.tierId);
+  const {
+    data: org,
+    isLoading: orgLoading,
+    isError: orgError,
+    refetch: refetchOrg,
+  } = useOrganizationBySlug(slug);
+  const {
+    data: membership,
+    isLoading: membershipLoading,
+    isError: membershipError,
+    refetch: refetchMembership,
+  } = useUserMembership(org?.id ?? '', user?.uid ?? '');
+  const {
+    data: tiers,
+    isError: tiersError,
+    refetch: refetchTiers,
+  } = useTiers(org?.id ?? '');
+  const matchedTier = tiers?.find((t) => t.id === membership?.tierId);
   const isLoading = orgLoading || membershipLoading;
+  const hasError = orgError || membershipError || tiersError;
   const [printDoc, setPrintDoc] = useState<PrintableDocumentData | null>(null);
 
   if (isLoading) {
@@ -53,9 +69,19 @@ export default function MyMembershipPage() {
     );
   }
 
-  if (!membership || !tier) {
+  if (!membership) {
     return (
-      <div className="mx-auto max-w-2xl py-8">
+      <div className="mx-auto max-w-2xl py-8 space-y-6">
+        {hasError && (
+          <QueryErrorBanner
+            message="Unable to load your membership details. Please retry."
+            onRetry={() => {
+              refetchOrg();
+              refetchMembership();
+              refetchTiers();
+            }}
+          />
+        )}
         <EmptyState
           icon={CreditCard}
           title="No active membership"
@@ -73,10 +99,25 @@ export default function MyMembershipPage() {
     );
   }
 
+  const tierName = matchedTier?.name || membership.tierName || 'Membership';
+  const tierPrice = matchedTier?.price ?? membership.amount ?? 0;
+  const tierBillingCycle: BillingCycle =
+    matchedTier?.billingCycle ?? (membership.autoRenew ? 'monthly' : 'one_time');
+  const tierDescription =
+    matchedTier?.description || 'Organization membership plan';
+  const tierBenefits = matchedTier?.benefits ?? [];
+
+  const startedLabel = membership.startDate?.toDate
+    ? format(membership.startDate.toDate(), 'MMM d, yyyy')
+    : 'Recently';
+  const renewalLabel = membership.renewsAt?.toDate
+    ? format(membership.renewsAt.toDate(), 'MMM d, yyyy')
+    : '—';
+
   function handlePrintInvoice() {
-    if (!membership || !tier || !user) return;
+    if (!membership || !user) return;
     const orgMeta = toPrintableOrg(org, slug);
-    const amountPaid = membership.amount ?? tier.price;
+    const amountPaid = membership.amount ?? tierPrice;
     const started = membership.startDate?.toDate
       ? format(membership.startDate.toDate(), 'MMM d, yyyy')
       : format(new Date(), 'MMM d, yyyy');
@@ -96,15 +137,15 @@ export default function MyMembershipPage() {
         email: user.email || undefined,
       },
       metadata: [
-        { label: 'Tier', value: tier.name },
-        { label: 'Billing Cycle', value: tier.billingCycle === 'one_time' ? 'One-time' : tier.billingCycle },
+        { label: 'Tier', value: tierName },
+        { label: 'Billing Cycle', value: tierBillingCycle === 'one_time' ? 'One-time' : tierBillingCycle },
         { label: 'Member Since', value: started },
         { label: 'Next Renewal', value: renews },
       ],
       lineItems: [
         {
-          description: `${tier.name} Membership — ${orgMeta.name}`,
-          detail: tier.description || 'Organization membership dues',
+          description: `${tierName} Membership — ${orgMeta.name}`,
+          detail: tierDescription,
           quantity: '1',
           amount: `${amountPaid.toLocaleString()} ${CURRENCY}`,
         },
@@ -117,8 +158,8 @@ export default function MyMembershipPage() {
         },
       ],
       notes:
-        tier.benefits.length > 0
-          ? [`Included benefits: ${tier.benefits.join(' · ')}`]
+        tierBenefits.length > 0
+          ? [`Included benefits: ${tierBenefits.join(' · ')}`]
           : undefined,
     });
   }
@@ -137,18 +178,29 @@ export default function MyMembershipPage() {
         }
       />
 
+      {hasError && (
+        <QueryErrorBanner
+          message="Some membership details failed to refresh. Please retry."
+          onRetry={() => {
+            refetchOrg();
+            refetchMembership();
+            refetchTiers();
+          }}
+        />
+      )}
+
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle className="font-display text-xl">{tier.name}</CardTitle>
+              <CardTitle className="font-display text-xl">{tierName}</CardTitle>
               <CardDescription>{org?.name}</CardDescription>
             </div>
             <Badge
               className={
                 membership.status === 'active'
                   ? 'bg-success text-success-foreground capitalize'
-                  : membership.status === 'expired'
+                  : membership.status === 'expired' || membership.status === 'failed'
                     ? 'bg-destructive text-destructive-foreground capitalize'
                     : 'capitalize'
               }
@@ -162,22 +214,24 @@ export default function MyMembershipPage() {
             <div className="p-4">
               <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Price</p>
               <p className="mt-1 font-mono text-lg font-semibold tabular-nums">
-                {tier.price.toLocaleString()} {CURRENCY}
-                <span className="font-sans text-xs font-normal text-muted-foreground">
-                  /{tier.billingCycle === 'one_time' ? 'once' : tier.billingCycle}
-                </span>
+                {tierPrice <= 0 ? 'Free' : `${tierPrice.toLocaleString()} ${CURRENCY}`}
+                {tierPrice > 0 && (
+                  <span className="font-sans text-xs font-normal text-muted-foreground">
+                    /{tierBillingCycle === 'one_time' ? 'once' : tierBillingCycle}
+                  </span>
+                )}
               </p>
             </div>
             <div className="p-4">
               <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Member since</p>
               <p className="mt-1 font-mono text-lg font-semibold tabular-nums">
-                {format(membership.startDate.toDate(), 'MMM d, yyyy')}
+                {startedLabel}
               </p>
             </div>
             <div className="p-4">
               <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Renewal date</p>
               <p className="mt-1 font-mono text-lg font-semibold tabular-nums">
-                {membership.renewsAt ? format(membership.renewsAt.toDate(), 'MMM d, yyyy') : '—'}
+                {renewalLabel}
               </p>
             </div>
             <div className="p-4">
@@ -189,19 +243,35 @@ export default function MyMembershipPage() {
             </div>
           </div>
 
-          {tier.benefits.length > 0 && (
+          {tierBenefits.length > 0 && (
             <div className="space-y-3 border-t pt-5">
               <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
                 Included Benefits
               </p>
               <div className="space-y-2.5">
-                {tier.benefits.map((benefit, i) => (
+                {tierBenefits.map((benefit, i) => (
                   <div key={i} className="flex items-start gap-2.5 text-sm">
                     <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
                     <span>{benefit}</span>
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {membership.status !== 'active' && (
+            <div className="flex flex-col gap-3 rounded-lg border border-border/80 bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-muted-foreground">
+                {membership.status === 'pending'
+                  ? 'Your membership payment is still pending.'
+                  : 'Your membership is inactive. Renew or choose a plan to restore access.'}
+              </p>
+              <Link href={`/org/${slug}/join`}>
+                <Button size="sm">
+                  {membership.status === 'pending' ? 'Complete checkout' : 'Renew membership'}
+                  <ArrowRight className="ml-1.5 size-3.5" />
+                </Button>
+              </Link>
             </div>
           )}
         </CardContent>

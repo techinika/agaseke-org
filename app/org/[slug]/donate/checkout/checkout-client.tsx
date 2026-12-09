@@ -75,6 +75,7 @@ export default function DonationCheckoutClient({ slug, initialOrg }: DonationChe
           frequency,
           donorName,
           donorEmail: donorEmail || undefined,
+          message: message.trim() || undefined,
           returnUrl: getReturnUrl(slug, '__DEPOSIT_ID__', 'donation'),
         }),
       });
@@ -95,7 +96,7 @@ export default function DonationCheckoutClient({ slug, initialOrg }: DonationChe
     }
   }
 
-  if (orgLoading) {
+  if (orgLoading && !org) {
     return (
       <OrgCheckoutLayout org={org} slug={slug}>
         <div className="mx-auto max-w-lg px-4 py-12">

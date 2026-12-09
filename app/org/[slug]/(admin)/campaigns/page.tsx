@@ -1,14 +1,18 @@
 'use client';
 
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Plus, Megaphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/shared/page-header';
 import { EmptyState } from '@/components/shared/empty-state';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { CampaignCard } from '@/components/donations/campaign-card';
 import { useCampaigns, useUpdateCampaign, useDeleteCampaign } from '@/hooks/use-campaigns';
 import { useOrganizationBySlug } from '@/hooks/use-organization';
+import { getPlatformFeeRate } from '@/lib/fees';
 import { Campaign } from '@/types/campaign';
 import { toast } from 'sonner';
 import Link from 'next/link';
@@ -19,9 +23,12 @@ export default function CampaignsPage() {
   const { data: org } = useOrganizationBySlug(slug);
   const orgId = org?.id ?? '';
 
-  const { data: campaigns, isLoading } = useCampaigns(orgId);
+  const { data: campaigns, isLoading, isError, refetch } = useCampaigns(orgId);
   const updateCampaign = useUpdateCampaign(orgId);
   const deleteCampaign = useDeleteCampaign(orgId);
+  const [campaignToDelete, setCampaignToDelete] = useState<Campaign | null>(null);
+
+  const feeRate = getPlatformFeeRate(org?.subscriptionPlan ?? 'starter');
 
   async function handleToggleActive(campaign: Campaign) {
     try {
@@ -32,10 +39,12 @@ export default function CampaignsPage() {
     }
   }
 
-  async function handleDelete(campaign: Campaign) {
+  async function confirmDeleteCampaign() {
+    if (!campaignToDelete) return;
     try {
-      await deleteCampaign.mutateAsync(campaign.id);
+      await deleteCampaign.mutateAsync(campaignToDelete.id);
       toast.success('Campaign deleted');
+      setCampaignToDelete(null);
     } catch {
       toast.error('Failed to delete campaign');
     }
@@ -57,6 +66,13 @@ export default function CampaignsPage() {
         }
       />
 
+      {isError && (
+        <QueryErrorBanner
+          message="Unable to load campaigns. Please retry."
+          onRetry={() => refetch()}
+        />
+      )}
+
       {isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -69,9 +85,10 @@ export default function CampaignsPage() {
             <CampaignCard
               key={campaign.id}
               campaign={campaign}
+              feeRate={feeRate}
               onEdit={(c) => router.push(`/org/${slug}/campaigns/${c.id}/edit`)}
               onToggleActive={handleToggleActive}
-              onDelete={handleDelete}
+              onDelete={setCampaignToDelete}
             />
           ))}
         </div>
@@ -90,6 +107,17 @@ export default function CampaignsPage() {
           }
         />
       )}
+
+      <ConfirmDialog
+        open={!!campaignToDelete}
+        onOpenChange={(open) => { if (!open) setCampaignToDelete(null); }}
+        title="Delete campaign"
+        description={`Delete "${campaignToDelete?.title ?? ''}"? Donation records will be retained, but supporters will no longer see this campaign.`}
+        confirmLabel="Delete campaign"
+        variant="destructive"
+        isPending={deleteCampaign.isPending}
+        onConfirm={confirmDeleteCampaign}
+      />
     </div>
   );
 }

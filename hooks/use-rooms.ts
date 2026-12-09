@@ -35,13 +35,17 @@ export function useRooms(orgId: string) {
 }
 
 export function useRoomMessages(orgId: string, roomId: string | null) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const activeKey = orgId && roomId ? `${orgId}:${roomId}` : null;
+  const [snapshotState, setSnapshotState] = useState<{
+    key: string | null;
+    messages: ChatMessage[];
+    error: string | null;
+  }>({ key: null, messages: [], error: null });
 
   useEffect(() => {
     if (!orgId || !roomId) return;
 
+    const currentKey = `${orgId}:${roomId}`;
     const db = getDb();
     const q = query(
       collection(db, messagesPath(orgId, roomId)),
@@ -65,23 +69,29 @@ export function useRoomMessages(orgId: string, roomId: string | null) {
             edited: data.edited ?? false,
           } as ChatMessage;
         });
-        setMessages(msgs);
-        setIsLoading(false);
+        setSnapshotState({ key: currentKey, messages: msgs, error: null });
       },
       (err) => {
-        setError(err instanceof Error ? err.message : 'Failed to load messages');
-        setIsLoading(false);
+        setSnapshotState({
+          key: currentKey,
+          messages: [],
+          error: err instanceof Error ? err.message : 'Failed to load messages',
+        });
       }
     );
 
     return unsubscribe;
   }, [orgId, roomId]);
 
-  if (!orgId || !roomId) {
+  if (!activeKey) {
     return { messages: [], isLoading: false, error: null };
   }
 
-  return { messages, isLoading, error };
+  if (snapshotState.key !== activeKey) {
+    return { messages: [], isLoading: true, error: null };
+  }
+
+  return { messages: snapshotState.messages, isLoading: false, error: snapshotState.error };
 }
 
 export function useSendMessage(orgId: string, roomId: string) {

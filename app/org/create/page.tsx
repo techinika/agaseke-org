@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { Loader2, Check, ChevronLeft, ImageIcon, Upload, Home, Building2, Plus, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,6 +46,7 @@ const STEPS = [
 
 export default function CreateOrgPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user, profile, isLoading: authLoading, setProfile } = useAuthStore();
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -65,7 +67,7 @@ export default function CreateOrgPage() {
   function canProceed(): boolean {
     switch (step) {
       case 1:
-        return form.name.length >= 2 && form.description.length >= 10;
+        return form.name.trim().length >= 2 && form.description.trim().length >= 10;
       case 2:
         return !!form.category && !!form.country;
       default:
@@ -78,9 +80,15 @@ export default function CreateOrgPage() {
       toast.error('You must be logged in to create an organization.');
       return;
     }
+    const trimmedName = form.name.trim();
+    const trimmedDescription = form.description.trim();
+    if (trimmedName.length < 2 || trimmedDescription.length < 10) {
+      toast.error('Please enter a valid organization name and mission description.');
+      return;
+    }
     setIsSubmitting(true);
     try {
-      const slug = slugify(form.name);
+      const slug = slugify(trimmedName);
       if (!slug) {
         toast.error('Invalid organization name.');
         return;
@@ -105,11 +113,13 @@ export default function CreateOrgPage() {
       }
 
       await addDocument(COLLECTIONS.ORGANIZATIONS, {
-        name: form.name,
+        name: trimmedName,
         slug,
-        description: form.description,
+        description: trimmedDescription,
         logoURL: form.logoURL || null,
         coverURL: null,
+        brandColor: '#FF0000',
+        subscriptionPlan: 'starter',
         adminIds: [user.uid],
         memberIds: [],
         status: 'active',
@@ -123,6 +133,7 @@ export default function CreateOrgPage() {
       if (profile) {
         setProfile({ ...profile, type: 'org_admin' });
       }
+      queryClient.invalidateQueries({ queryKey: ['organizations'] });
 
       toast.success('Organization created!');
       router.push(`/org/${slug}/dashboard`);
@@ -322,13 +333,18 @@ export default function CreateOrgPage() {
                   className="hidden"
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
-                    if (!file) return;
+                    if (!file || !user) return;
+                    if (file.size > 5 * 1024 * 1024) {
+                      toast.error('Logo must be 5 MB or smaller.');
+                      if (logoInputRef.current) logoInputRef.current.value = '';
+                      return;
+                    }
                     setLogoUploading(true);
                     try {
                       const formData = new FormData();
                       formData.append('file', file);
                       formData.append('folder', 'logos');
-                      const token = await user!.getIdToken();
+                      const token = await user.getIdToken();
                       const res = await fetch(`${WORKERS.uploads.url}/upload`, {
                         method: 'POST',
                         body: formData,

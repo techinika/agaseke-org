@@ -20,21 +20,28 @@ function LoginForm() {
   const redirectTo = searchParams.get('redirect');
   const { user, isLoading: authLoading } = useAuthStore();
 
-  useEffect(() => {
-    if (!authLoading && user) {
-      router.push('/org');
-    }
-  }, [user, authLoading, router]);
-
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
+  const safeRedirectPath =
+    redirectTo &&
+    redirectTo.startsWith('/') &&
+    !redirectTo.startsWith('//') &&
+    !redirectTo.startsWith('/auth/')
+      ? redirectTo
+      : '/org';
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      router.replace(safeRedirectPath);
+    }
+  }, [user, authLoading, router, safeRedirectPath]);
+
   function getRedirectPath(): string {
-    if (redirectTo && !redirectTo.startsWith('/auth/')) return redirectTo;
-    return '/org';
+    return safeRedirectPath;
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -72,7 +79,14 @@ function LoginForm() {
       footer={
         <>
           Don&apos;t have an account?{' '}
-          <Link href="/auth/signup" className="font-medium text-primary hover:underline">
+          <Link
+            href={
+              safeRedirectPath !== '/org'
+                ? `/auth/signup?redirect=${encodeURIComponent(safeRedirectPath)}`
+                : '/auth/signup'
+            }
+            className="font-medium text-primary hover:underline"
+          >
             Sign up
           </Link>
         </>

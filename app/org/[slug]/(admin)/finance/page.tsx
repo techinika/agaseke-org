@@ -19,7 +19,7 @@ import {
 import { format } from 'date-fns';
 import { Timestamp } from 'firebase/firestore';
 import { PageHeader } from '@/components/shared/page-header';
-import { StatCard } from '@/components/shared/stat-card';
+import { StatCard, StatCardGrid } from '@/components/shared/stat-card';
 import { QueryErrorBanner } from '@/components/shared/query-error-banner';
 import {
   PrintPreviewDialog,
@@ -344,7 +344,7 @@ export default function FinancePage() {
         />
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <StatCardGrid className="sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Net Settled Revenue"
           value={`${revenueStats.totalRevenue.toLocaleString()} ${CURRENCY}`}
@@ -365,7 +365,7 @@ export default function FinancePage() {
           value={revenueStats.outstandingRenewals}
           icon={RefreshCw}
         />
-      </div>
+      </StatCardGrid>
 
       {revenueStats.totalRevenue > 0 && (
         <Card>

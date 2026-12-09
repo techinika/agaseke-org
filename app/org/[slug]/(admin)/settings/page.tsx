@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/shared/page-header';
 import { EmptyState } from '@/components/shared/empty-state';
+import { QueryErrorBanner } from '@/components/shared/query-error-banner';
 import { RichTextEditor } from '@/components/shared/rich-text-editor';
 import { useOrganizationBySlug, useUpdateOrganization } from '@/hooks/use-organization';
 import { CATEGORIES, COUNTRIES, SUBSCRIPTION_PRICING } from '@/lib/constants';
@@ -25,8 +26,8 @@ import Link from 'next/link';
 
 export default function SettingsPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { user } = useAuthStore();
-  const { data: org, isLoading } = useOrganizationBySlug(slug);
+  const { user, profile } = useAuthStore();
+  const { data: org, isLoading, isError: orgError, refetch: refetchOrg } = useOrganizationBySlug(slug);
   const updateOrg = useUpdateOrganization(org?.id ?? '');
 
   const [name, setName] = useState(() => org?.name ?? '');
@@ -56,7 +57,7 @@ export default function SettingsPage() {
   const [logoUploading, setLogoUploading] = useState(false);
   const [coverUploading, setCoverUploading] = useState(false);
 
-  const { data: rooms, isLoading: roomsLoading } = useRooms(org?.id ?? '');
+  const { data: rooms, isLoading: roomsLoading, isError: roomsError, refetch: refetchRooms } = useRooms(org?.id ?? '');
   const { data: tiers } = useTiers(org?.id ?? '');
   const createRoom = useCreateRoom(org?.id ?? '');
   const updateRoom = useUpdateRoom(org?.id ?? '');
@@ -93,6 +94,11 @@ export default function SettingsPage() {
 
   async function handleSave() {
     if (!org) return;
+    const normalizedColor = brandColor.trim() || '#FF0000';
+    if (!/^#[0-9a-fA-F]{6}$/.test(normalizedColor)) {
+      toast.error('Please enter a valid 6-digit hex color (e.g. #FF0000)');
+      return;
+    }
     try {
       await updateOrg.mutateAsync({
         name,
@@ -101,7 +107,7 @@ export default function SettingsPage() {
         country,
         logoURL: logoURL || null,
         coverURL: coverURL || null,
-        brandColor: brandColor || '#FF0000',
+        brandColor: normalizedColor,
       });
       toast.success('Settings saved');
     } catch {
@@ -161,6 +167,11 @@ export default function SettingsPage() {
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>, folder: string, setUrl: (url: string) => void, setUploading: (v: boolean) => void) {
     const file = e.target.files?.[0];
     if (!file || !user) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image must be 5 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
     setUploading(true);
     try {
       const formData = new FormData();
@@ -244,6 +255,18 @@ export default function SettingsPage() {
     );
   }
 
+  if (orgError && !org) {
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow="Configuration" title="Settings" description="Configure your organization" />
+        <QueryErrorBanner
+          message="Unable to load organization settings. Please retry."
+          onRetry={() => refetchOrg()}
+        />
+      </div>
+    );
+  }
+
   if (!org) {
     return (
       <div className="py-12 text-center">
@@ -252,7 +275,7 @@ export default function SettingsPage() {
     );
   }
 
-  const isAdmin = org.adminIds.includes(user?.uid ?? '');
+  const isAdmin = !!profile?.isAdmin || org.adminIds.includes(user?.uid ?? '');
 
   return (
     <div className="space-y-8">
@@ -261,6 +284,12 @@ export default function SettingsPage() {
         title="Settings"
         description="Manage identity, payouts, email delivery, and room permissions"
       />
+      {roomsError && (
+        <QueryErrorBanner
+          message="Unable to load chat room configuration."
+          onRetry={() => refetchRooms()}
+        />
+      )}
 
       <Card>
         <CardContent className="p-6">
@@ -432,7 +461,7 @@ export default function SettingsPage() {
                   <input
                     id="brandColor"
                     type="color"
-                    value={brandColor}
+                    value={/^#[0-9a-fA-F]{6}$/.test(brandColor) ? brandColor : '#FF0000'}
                     onChange={(e) => setBrandColor(e.target.value)}
                     className="size-10 cursor-pointer rounded-md border bg-transparent p-0.5"
                   />

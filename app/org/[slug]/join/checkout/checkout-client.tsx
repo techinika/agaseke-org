@@ -114,7 +114,7 @@ export default function JoinCheckoutClient({ slug, initialOrg }: JoinCheckoutCli
     );
   }
 
-  if (orgLoading || tiersLoading) {
+  if ((orgLoading && !org) || tiersLoading) {
     return (
       <OrgCheckoutLayout org={org} slug={slug}>
         <div className="mx-auto max-w-lg px-4 py-12">

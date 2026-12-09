@@ -44,12 +44,12 @@ service cloud.firestore {
       allow delete: if false;
 
       match /tiers/{tierId} {
-        allow read: if isAuthenticated();
+        allow read: if resource.data.isActive == true || isOrgAdmin(orgId) || isSuperAdmin();
         allow create, update, delete: if isOrgAdmin(orgId) || isSuperAdmin();
       }
 
       match /campaigns/{campaignId} {
-        allow read: if isAuthenticated();
+        allow read: if resource.data.isActive == true || isOrgAdmin(orgId) || isSuperAdmin();
         allow create, update, delete: if isOrgAdmin(orgId) || isSuperAdmin();
       }
 
